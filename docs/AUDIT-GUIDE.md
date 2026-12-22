@@ -12,7 +12,7 @@ abaixo foram **recomputados nesta árvore** no momento da extração.
 ### 1.1 Autenticidade da extração
 
 ```bash
-sha256sum src/world.fsl plans/local.fsp forma.lock   # e demais 29 arquivos
+sha256sum src/world.fsl plans/local.fsp forma.lock   # e demais 30 arquivos
 ```
 
 Compare com a tabela completa de [`PROVENANCE.md`](PROVENANCE.md). A tabela foi gerada a partir
@@ -28,6 +28,7 @@ branch `feat/forma-agent-harness-fsl`, tree `c632d77952ef9c7370da4046f852a4fa9f3
 | Testemunhas fora da produção | `grep 'test-dependencies' forma.toml` | `witnesses` declarado **somente** como `[test-dependencies]` e workspace member |
 | Versões seladas | `grep -E 'reference|version' forma.lock` | `forma.agent.harness 0.3.0` + `forma.agent.harness.witnesses 0.2.0` |
 | Base semântica do lock | `grep semantic-basis forma.lock` | `f5caea8468abd391f2a6736d8c639b30d1f908a2` |
+| Ledger de fontes (insumo do selo) | `sha256sum .forma/source-ledger.json` | `63a24642407a5de04e6d73bc728e006216cda4ca3b784d72d528e759b0ded55c` — sem este arquivo, `package seal` digere outro valor (ver Fase 2) |
 | Provider da stdlib | `grep stdlib-provider forma.lock` | `sha256:7c086881d332d57a94136af6c326b1383189d6531c38d700740e78f2ca24e4cc` |
 
 ### 1.3 Contagens estruturais
@@ -97,7 +98,7 @@ exato**, não por "qualquer erro".
 Executar na raiz deste repositório. Resultados esperados (a bateria que selou v0.3.0):
 
 ```bash
-formasl check --package --locked     # 20 módulos elaborados dual (produção + referência): PASS
+formasl check --package --locked     # 10 módulos elaborados dual (produção + referência): PASS
 formasl test --locked                # 403/403 casos (394 semânticos + 9 realização): PASS
 formasl package seal --locked        # selagem de src/*.fsl
 formasl package verify target/forma/releases/sha256:ecc4b2a9e61d3af850413d1b4fd6af2e2688fa5d5afaa9a27cedef56bcb750a1
@@ -107,10 +108,25 @@ formasl realize --locked --for plans/local.fsp       # status: bound (62 alvos)
 formasl realize --locked --for plans/distributed.fsp # status: bound (62 alvos)
 ```
 
-**Restrição atual de reprodutibilidade:** a toolchain `formasl` vive no repositório `FormaSL`,
-ainda privado; até sua publicação, a Fase 2 requer binário ou acesso fornecido pelo mantenedor.
-A Fase 1 foi desenhada para ser **auto-suficiente hoje**: se todas as contagens e buscas acima
-baterem, este repositório contém exatamente o pacote que alega conter.
+**Reexecução pelo mantenedor (22-12-2026, nesta árvore publicada):** com um binário `formasl`
+construído do checkout limpo de `FormaSL@a2361945c…` (o commit pinado), toda a bateria acima foi
+executada sobre este repositório e **reproduziu integralmente**: `20/20 ACCEPTED`, `403/403 pass`,
+selo `sha256:ecc4b2a9…` idêntico ao registrado na campanha, `verified`, e `3/3` perfis `BOUND`
+(evidência, incluindo SHA-256 do binário e a ressalva de toolchain, em
+[`PROVENANCE.md`](PROVENANCE.md) §“Reexecução registrada”).
+
+**Duas pegadinhas de auditoria descobertas na reexecução:** (i) o selo **incorpora as referências
+de fonte do `.forma/source-ledger.json`** — sem esse arquivo a selagem digere
+`sha256:ff85f485…` em vez de `ecc4b2a9…`; por isso o ledger faz parte desta publicação. (ii)
+binários FormaSL **posteriores** ao pin (p.ex. `027098538`, 08/12/2026) rejeitam a resolução de
+publicação deste sujeito (`PUBLICATION_RESOLUTION_FAILURE` no caso
+`cognition_and_corpus::c1d`): o piso `>= a2361945c` é uma restrição real e o selo só é reproduzido
+com toolchains da janela compatível.
+
+**Acesso à toolchain:** o repositório `FormaSL` ainda é privado; até sua publicação, a Fase 2
+requer binário ou acesso fornecido pelo mantenedor. A Fase 1 foi desenhada para ser
+**auto-suficiente hoje**: se todas as contagens e buscas acima baterem, este repositório contém
+exatamente o pacote que alega conter.
 
 ---
 

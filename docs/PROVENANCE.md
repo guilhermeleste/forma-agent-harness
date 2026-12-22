@@ -21,18 +21,23 @@
 
 1. `git archive feat/forma-agent-harness-fsl apps/forma-agent-harness` — exportação dos blobs do
    commit acima, sem checkout de working tree.
-2. **Filtro de escopo** (publicação somente da estrutura semântica): excluídos
-   `.forma/source-ledger.json` (estado interno regenerável da CLI — 36 gerações de revisões de
-   trabalho, não pertence ao sujeito selado) e o `README.md` de desenvolvimento (substituído pela
-   documentação deste repositório, cujas alegações foram recomputadas arquivo a arquivo).
-3. **Verificação de identidade byte a byte**: cada um dos 29 arquivos copiados foi comparado, em
-   memória, ao blob `git show <branch>:<path>` correspondente — **29/29 idênticos, zero
+2. **Filtro de escopo** (publicação somente da estrutura semântica + insumos de selagem):
+   excluído apenas o `README.md` de desenvolvimento (substituído pela documentação deste
+   repositório, cujas alegações foram recomputadas arquivo a arquivo). **Incluído**,
+   deliberadamente, `.forma/source-ledger.json`: experimentação nesta extração provou que o
+   selo de release incorpora as referências de fonte por caminho do ledger (URNs canônicas +
+   revisões), portanto o ledger é *input* contratual da selagem — sem ele,
+   `formasl package seal` produz outro digest (`sha256:ff85f485a047fa30006ab1a2d7b81e5ed5d993906cc1131dd615daee89eafb99`). O arquivo contém somente caminhos relativos, URNs, números de
+   revisão e digests SHA-256 (scan de segredos: limpo).
+3. **Verificação de identidade byte a byte**: cada um dos 30 arquivos publicados foi comparado, em
+   memória, ao blob `git show <branch>:<path>` correspondente — **30/30 idênticos, zero
    divergências**.
 
 ## Manifesto SHA-256 dos arquivos publicados (conteúdo do pacote)
 
 | Arquivo | Linhas | Bytes | SHA-256 |
 |---|---:|---:|---|
+| `.forma/source-ledger.json` | 1 | 14834 | `63a24642407a5de04e6d73bc728e006216cda4ca3b784d72d528e759b0ded55c` |
 | `fixtures/witnesses/forma.toml` | 11 | 203 | `bc8491697ded826f3d2f27452380fb5a39f0cfc93d47c80c671194ce3c63488b` |
 | `fixtures/witnesses/src/witnesses.fsl` | 378 | 15808 | `8c33491b898581ec6195599388fa2501af56b982a29582edf92c176006630fc7` |
 | `forma.lock` | 21 | 683 | `d011bd7b413bbe6671951a382a72ba4dca750ed88e1ab1be93074d73925084ff` |
@@ -65,12 +70,13 @@
 
 **Totais**: `src/` 9 arquivos / 20.173 linhas; `plans/` 9 arquivos / 1.193 linhas (1.099
 positivas + 94 negativas); `fixtures/witnesses/` 2 arquivos / 389 linhas; `tests/` 7 arquivos /
-65.073 linhas (403 casos, 9.052 fatos); `forma.toml` + `forma.lock`.
+65.073 linhas (403 casos, 9.052 fatos); `forma.toml` + `forma.lock` + `.forma/source-ledger.json`
+(insumo de selagem).
 
 Reproduzir localmente:
 
 ```bash
-find src plans fixtures tests forma.toml forma.lock -type f | sort | xargs sha256sum
+find src plans fixtures tests .forma forma.toml forma.lock -type f | sort | xargs sha256sum
 ```
 
 ## Documentos normativos de origem (não incluídos, citados por nome)
@@ -89,13 +95,35 @@ altera o sujeito semântico publicado:
 
 | Alegação | Esta extração (medido aqui) | Campanha selada (repo privado) |
 |---|---|---|
-| Byte-identidade ao commit de origem | ✅ 29/29 | — |
+| Byte-identidade ao commit de origem | ✅ 30/30 | — |
 | 20.173 linhas `src/*.fsl`, 378 `witnesses`, 1.099 + 94 `.fsp` | ✅ recomputado | selado |
 | 403 casos / 9.052 fatos em `tests/` | ✅ recomputado | selado |
 | 13 famílias, 10 teorias, 204 `issuer_required`, `0` `<open>`, `0` `admit: true` reais | ✅ recomputado | selado |
-| `formasl check/test/seal/verify/realize` | ver seção “Reexecução registrada” abaixo | ✅ bateria completa da v0.3.0 |
+| `formasl check/test/seal/verify/realize` | ✅ reproduzidos nesta árvore (seção abaixo) | ✅ bateria completa da v0.3.0 |
 
 ## Reexecução registrada (nesta extração)
 
-_(preenchida após a execução da bateria `formasl` sobre esta árvore; ver
-[`AUDIT-GUIDE.md`](AUDIT-GUIDE.md) Fase 2 para os comandos)_
+Executada em 2026-12-22 (UTC-3) sobre **esta árvore publicada**, com binário `formasl` construído
+localmente a partir do checkout limpo do commit declaradamente pinado pela campanha,
+`FormaSL@a2361945cf085b8e7e4c49654ed031645048821c` (binário
+`sha256:ffa7a932d382cff62e203e5715e0fef03a571c79aad29a65a4557f21fcbd1137`, `rustc 1.99.1`,
+toolchain ≠ o da campanha original — o selo reproduz mesmo assim, evidenciando
+determinismo de conteúdo):
+
+| Comando | Resultado |
+|---|---|
+| `formasl check --package --locked` | **20/20 `ACCEPTED`** (10 módulos × 2 elaboradores, produção + referência) |
+| `formasl test --locked` | **403/403 `pass`, 0 falhas, exit 0** |
+| `formasl package seal --locked` | **`sealed sha256:ecc4b2a9e61d3af850413d1b4fd6af2e2688fa5d5afaa9a27cedef56bcb750a1`** — digest idêntico ao registrado na campanha v0.3.0 |
+| `formasl package verify target/forma/releases/sha256:ecc4b2a9…` | **`verified`** |
+| `formasl realize --locked --for plans/models.fsp` | `BOUND` (4 alvos) |
+| `formasl realize --locked --for plans/local.fsp` | `BOUND` (62 alvos + grupo `LocalSessionCausalBarrierGroup`) |
+| `formasl realize --locked --for plans/distributed.fsp` | `BOUND` (62 alvos + grupo `DistributedSessionCausalBarrierGroup`) |
+
+Descoberta operacional documentada para auditores: **o selo incorpora as referências do ledger
+`.forma/source-ledger.json`**. Sem o ledger, a selagem ainda conclui, mas digere outro valor
+(`sha256:ff85f485a047fa30006ab1a2d7b81e5ed5d993906cc1131dd615daee89eafb99`) — daí o ledger fazer
+parte desta publicação. CLIs FormaSL posteriores ao pin (p.ex. `027098538`, 08/12/2026)
+rejeitam a resolução de publicação deste sujeito
+(`PUBLICATION_RESOLUTION_FAILURE` no caso `cognition_and_corpus::c1d`), o que torna o piso
+`>= a2361945c` uma restrição real, não nominal.

@@ -24,7 +24,7 @@ implementação Rust, UI ou código de runtime**.
 |---|---|---|
 | **Plano semântico** (`.fsl`) | [`src/`](src/) | 9 módulos de produção (`20.173` linhas) — ontologia unificada, membrana de transdução, curadoria de contexto, regimes cognitivos, governança (Lei 1 + Lei 2), skills, regimes investigativos (RE/RD/P&D/Variants/Research), coordenação/enxames/automações e workflow de turno de 11 estágios. `784` relações (`577` `$consequence_only`, `204` `issuer_required`, `3` portadores puros); `0` símbolos `<open>` no IR selado. |
 | **Plano de realização** (`.fsp`) | [`plans/`](plans/) | `1.099` linhas positivas — `models.fsp` (binding dos 2 slots probabilísticos), `local.fsp` (perfil single-node, `62` alvos `BOUND`), `distributed.fsp` (perfil multi-node, `62` alvos `BOUND`) — **mais** `94` linhas em `plans/negative/`: 6 falseadores adversariais que provam que nenhum plano `.fsp` pode enfraquecer, inventar ou desviar a semântica do `.fsl`. |
-| **Identidade do pacote** | `forma.toml`, `forma.lock` | Manifesto v1 (`forma.agent.harness` v0.3.0, 9 roots) e lockfile determinístico com `semantic-basis = f5caea8468abd391f2a6736d8c639b30d1f908a2` e `stdlib-provider-digest = sha256:7c086881…`. |
+| **Identidade do pacote** | `forma.toml`, `forma.lock`, `.forma/source-ledger.json` | Manifesto v1 (`forma.agent.harness` v0.3.0, 9 roots), lockfile determinístico com `semantic-basis = f5caea8468abd391f2a6736d8c639b30d1f908a2` e `stdlib-provider-digest = sha256:7c086881…`, e o ledger de fontes que **compõe o insumo da selagem** (o digest selado incorpora as referências do ledger; sem ele o selo digere outro valor). |
 | **Corpus declarativo de verificação** | [`tests/`](tests/) | 7 suítes `.test.toml`, `403` casos (394 semânticos + 9 de realização), `9.052` fatos injetados — casos de decisão (D1–D5), segurança `naf`/`BoundedCoverage`, simetria documental, Lei 1/Lei 2 contrafactual + Belnap (escala `64×32` sob `200k` gás), RE/RD/Research (`124` casos), coordenação/enxames/ferramentas (`95` casos) e realização `.fsp`. |
 | **Testemunhas de teste** (`.fsl`) | [`fixtures/witnesses/`](fixtures/witnesses/) | Pacote overlay `forma.agent.harness.witnesses` v0.2.0 (`378` linhas) — multi-documento simultâneo (`3 FDOC`, `3 FSheet`, `3 BookWork`) e propagação Belnap `GNN`, usado apenas pelo corpus de testes. |
 
@@ -48,7 +48,7 @@ campana de desenvolvimento (contrato `FA-HARNESS-0.2`, fechamento com `PARECER: 
 FECHAMENTO DA EMENDA SEMÂNTICA v0.3.0`, Rodada 23, `0` bloqueantes):
 
 ```bash
-# 1. Verificação estática dual (elaborador de produção + elaborador de referência) — 20 módulos
+# 1. Verificação estática dual (elaborador de produção + elaborador de referência) — 20 veredictos ACCEPTED (10 módulos × 2)
 formasl check --package --locked
 
 # 2. Suíte declarativa e adversarial completa — 403 casos (55 + 25 + 46 + 9 + 49 + 124 + 95)
@@ -64,20 +64,23 @@ formasl realize --locked --for plans/local.fsp
 formasl realize --locked --for plans/distributed.fsp
 ```
 
-> **Estado da reprodutibilidade externa.** A toolchain `formasl` (repositório `FormaSL`) ainda não
-> é pública; até que seja, os comandos acima requerem acesso fornecido pelo mantenedor. Toda a
-> *leitura* de auditoria descrita em [`docs/AUDIT-GUIDE.md`](docs/AUDIT-GUIDE.md) — estrutura do
-> pacote, digests do lockfile, contagens, invariantes, falseadores e os manifestos SHA-256 da
-> extração — é verificável **hoje, sem nenhuma ferramenta**, apenas inspecionando este
-> repositório. A inexistência de regras de domínio nos `.fsp`, de `admit: true` ocos nos `.fsl` e
-> de símbolos abertos nos portadores é declarativa e auditável à mão.
+> **Estado da reprodutibilidade externa.** A bateria completa foi **reexecutada com sucesso sobre
+> esta árvore publicada** em 22/12/2026 com um binário `formasl` construído do commit
+> `a2361945c…` pinado pela campanha: `20/20 ACCEPTED`, `403/403 pass`, selo reproduzido **byte a
+> byte** (`sha256:ecc4b2a9…`) e `verified`, `3/3` perfis `BOUND` (evidência completa em
+> [`docs/PROVENANCE.md`](docs/PROVENANCE.md)). O que ainda falta para o auditor independente
+> reproduzir sozinho: a toolchain `formasl` (repositório `FormaSL`) não é pública; até que seja, a
+> Fase 2 do guia requer binário ou acesso fornecido pelo mantenedor. Toda a *leitura* de auditoria
+> descrita em [`docs/AUDIT-GUIDE.md`](docs/AUDIT-GUIDE.md) — estrutura do pacote, digests do
+> lockfile, contagens, invariantes, falseadores e os manifestos SHA-256 da extração — é verificável
+> **hoje, sem nenhuma ferramenta**, apenas inspecionando este repositório.
 
 ## Escopo e limites deste repositório
 
 - **Contém**: somente a estrutura semântica auditável (`.fsl`, `.fsp`), manifesto, lockfile,
-  testemunhas e corpus declarativo de testes.
+  ledger de fontes (insumo do selo), testemunhas e corpus declarativo de testes.
 - **Não contém**: o host Rust (`forma-agent-host`), a UI, contratos de arquitetura internos
-  (`docs/contracts/forma-agent-harness-v0.2/**`), ledger de estado da CLI (`.forma/`) e o runtime
+  (`docs/contracts/forma-agent-harness-v0.2/**`) e o runtime
   da plataforma Forma. Nada aqui deve ser interpretado como implementação executável; é o
   *sujeito semântico* que a implementação deve realizar.
 - **Licença**: este material é publicado **para auditoria e verificação de leitura**. Sem arquivo
