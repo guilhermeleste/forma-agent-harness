@@ -1,0 +1,28 @@
+format = 1
+
+[package]
+reference = "forma.agent.harness"
+version = "0.3.0"
+source-roots = ["src"]
+test-source-roots = ["tests"]
+default-target = "harness"
+
+[workspace]
+members = ["fixtures/witnesses"]
+
+[test-dependencies.witnesses]
+package = "forma.agent.harness.witnesses"
+workspace = true
+
+[targets.harness]
+roots = [
+    "forma_harness::world",
+    "forma_harness::transduction",
+    "forma_harness::context",
+    "forma_harness::cognition",
+    "forma_harness::governance",
+    "forma_harness::skills",
+    "forma_harness::investigation",
+    "forma_harness::coordination",
+    "forma_harness::workflow"
+]

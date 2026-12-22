@@ -1,0 +1,115 @@
+# Suíte Declarativa de Realização `.fsp` (`FA-HARNESS-0.2` Fase 2 / Emenda `v0.3.0`)
+#
+# Prova por `formasl test` (`operation = "realize"`) sobre o pacote `.fsl` selado (`v0.3.0`,
+# cobrindo `workflow`, `cognition`, `governance`, `skills`, `investigation` e `coordination`):
+# 1. Planos positivos canônicos (`models.fsp`, `local.fsp`, `distributed.fsp`) -> `bound`;
+# 2. Seis falseadores adversariais negativos (`plans/negative/*.fsp`) -> `rejected` com códigos
+#    tipados exatos (`REALIZATION_WEAKENED_REQUIREMENT`, `REALIZATION_GROUP_CREATES_COUPLING`,
+#    `REALIZATION_GROUP_MEMBER_UNBOUND`, `REALIZATION_GROUP_VACUOUS_SINGLETON`,
+#    `REALIZATION_REVISION_MISMATCH`, `UNKNOWN_REALIZATION_TARGET`).
+
+format = 1
+name = "realization"
+[world]
+roots = [
+    "forma_harness::workflow",
+    "forma_harness::cognition",
+    "forma_harness::investigation",
+    "forma_harness::coordination",
+]
+
+# 1. Realização dos dois slots probabilísticos confinados (`models.fsp` -> bound)
+[[case]]
+name = "r01-models-plan-binds-primary-and-confined-auxiliary-membrane-slots"
+operation = "realize"
+plan = "plans/models.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "bound"
+
+# 2. Realização completa do perfil local single-node v0.3.0 (`local.fsp` -> bound)
+[[case]]
+name = "r02-local-plan-binds-effectors-budgets-and-joint-session-barrier-group"
+operation = "realize"
+plan = "plans/local.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "bound"
+
+# 3. Realização completa do perfil distribuído multi-node v0.3.0 (`distributed.fsp` -> bound)
+[[case]]
+name = "r03-distributed-plan-binds-cluster-quorum-and-joint-session-barrier-group"
+operation = "realize"
+plan = "plans/distributed.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "bound"
+
+# 4. Falseador: enfraquecimento de requisito duro na membrana ou efetor (`REALIZATION_WEAKENED_REQUIREMENT`)
+[[case]]
+name = "r04-negative-weakened-confinement-requirement-rejected"
+operation = "realize"
+plan = "plans/negative/weakened_requirement.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "rejected"
+diagnostic-codes = ["REALIZATION_WEAKENED_REQUIREMENT"]
+
+# 5. Falseador: grupo `.fsp` tentando criar acoplamento semântico não declarado em `.fsl` (`REALIZATION_GROUP_CREATES_COUPLING`)
+[[case]]
+name = "r05-negative-unauthored-group-coupling-rejected"
+operation = "realize"
+plan = "plans/negative/unauthored_group_coupling.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "rejected"
+diagnostic-codes = ["REALIZATION_GROUP_CREATES_COUPLING"]
+
+# 6. Falseador: grupo conjunto da barreira causal omitindo binding de Fase B (`REALIZATION_GROUP_MEMBER_UNBOUND`)
+[[case]]
+name = "r06-negative-unbound-phase-b-group-member-rejected"
+operation = "realize"
+plan = "plans/negative/unbound_group_member.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "rejected"
+diagnostic-codes = ["REALIZATION_GROUP_MEMBER_UNBOUND"]
+
+# 7. Falseador: tentativa de reduzir grupo conjunto da barreira causal a singleton vacúo (`REALIZATION_GROUP_VACUOUS_SINGLETON`)
+[[case]]
+name = "r07-negative-vacuous-singleton-barrier-group-rejected"
+operation = "realize"
+plan = "plans/negative/vacuous_singleton_group.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "rejected"
+diagnostic-codes = ["REALIZATION_GROUP_VACUOUS_SINGLETON"]
+
+# 8. Falseador: tentativa de redirecionar revisão semântica do alvo (`REALIZATION_REVISION_MISMATCH`)
+[[case]]
+name = "r08-negative-revision-mismatch-retarget-rejected"
+operation = "realize"
+plan = "plans/negative/revision_mismatch_bypass.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "rejected"
+diagnostic-codes = ["REALIZATION_REVISION_MISMATCH"]
+
+# 9. Falseador: tentativa de realizar alvo fantasma ausente em `.fsl` (`UNKNOWN_REALIZATION_TARGET`)
+[[case]]
+name = "r09-negative-unknown-shadow-target-rejected"
+operation = "realize"
+plan = "plans/negative/unknown_target.fsp"
+
+[case.expect]
+subject = "accepted"
+realize-status = "rejected"
+diagnostic-codes = ["UNKNOWN_REALIZATION_TARGET"]

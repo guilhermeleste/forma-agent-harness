@@ -1,0 +1,2768 @@
+/// Forma Agent Harness — Regimes Soberanos de Cooperação, Responsabilidades, Mandatos,
+/// Delegação de Subagentes, Reconciliação de Efeito Incerto, Enxames Distribuídos e
+/// Automações Agendadas (`forma_harness::coordination`, Emenda Semântica `v0.3.0`).
+///
+/// Governa integralmente em `.fsl` (zero `admit: true` ocos, 100% seguro sob `BoundedCoverage`):
+/// 1. Responsabilidades vs. Mandatos (`CO10`, `CO12`): deter responsabilidade jamais concede
+///    autoridade; agir exige mandato vigente emitido por titular legítimo sob `PROHIBITION_OVERRIDES`,
+///    enquanto a responsabilidade persiste auditável após revogação do mandato;
+/// 2. Delegação de Subagentes (`CO01–CO09`): limites de profundidade/concorrência (`<= 2` / `< 4`),
+///    subtração monotônica de parcela, estreitamento de escopo de ferramentas, anti-contorno de
+///    recusa humana (`CP06`), fork com snapshot congelado sem clonagem de credencial, integração
+///    por geração CAS (`CO05`/`CO07`), bloqueio do fechamento do pai enquanto houver filho aberto
+///    ou `CancelledUncertain` (`CO06`) e reconciliação vinculada a evidência externa durável;
+/// 3. Enxames Distribuídos (`SW01–SW09`): admissão de missão antes de claim, prontidão de células,
+///    placement `.fsp` explícito sem primeiro-candidato arbitrário (`SW03`), lease CAS exclusivo,
+///    bloqueio de exposição sob partição (`!coordinator_present`) ou sem fencing do titular
+///    anterior (`SW04`), conservação da parcela raiz com reserva de entrega (`SW05`/`SW09`) e
+///    conciliação de cota atual (`SW07`);
+/// 4. Automações Agendadas (`AS04`, `CO08–CO10`): revogação imediata, anti-duplicação de tick e
+///    resolução estável de revisão proibindo adoção de `latest` em replay de ocorrência comprometida.
+module forma_harness::coordination {
+    import std::world::security
+    import std::world::observation
+    import forma_harness::world {
+        CoordinationTheory,
+        SwarmTheory,
+        AutomationTheory,
+        AgentAutonomyConfig,
+        AgentPermittedTool,
+        DelegatedTargetScope,
+        CoordinationGovernanceBasis,
+        String,
+        Integer,
+        Turn,
+        WorldSnapshot,
+        AgentProfile,
+        CapabilityTool,
+        ResourceTarget,
+        Responsibility,
+        Mandate,
+        CooperativeTask,
+        SubagentDelegation,
+        SubagentContribution,
+        EffectReconciliationReceipt,
+        DelegationSpawnKind,
+        FreshSpawnDelegation,
+        FrozenContextForkDelegation,
+        ContributionEvaluationStatus,
+        ContributionMeetsCriteria,
+        ContributionFailsCriteria,
+        ContributionConflictingDispute,
+        ChildDelegationLifecycleState,
+        ChildDelegationActiveOpen,
+        ChildDelegationCompletedClean,
+        ChildDelegationCancelledBeforeExposure,
+        ChildDelegationCancelledUncertain,
+        SwarmMission,
+        SwarmWorkCell,
+        SwarmBudgetParcel,
+        SwarmQuotaObservation,
+        SwarmCellReadiness,
+        CellDependenciesReady,
+        CellBlockedOnDependency,
+        SwarmPlacementResolution,
+        ExplicitFspPlacementBound,
+        AmbiguousOrMissingPlacement,
+        SwarmCoordinatorPresence,
+        CoordinatorAuthorityPresent,
+        CoordinatorPartitionedOrUnreachable,
+        QuotaObservationFreshness,
+        FreshReconciledQuotaObs,
+        ExpiredQuotaObs,
+        DoubleDebitedQuotaObs,
+        AutomationSchedule,
+        AutomationOccurrence,
+        ScheduleRevisionPolicy,
+        PinnedAgentRevisionPolicy,
+        TrackAdmittedRevisionPolicy,
+        OccurrenceExecutionKind,
+        FreshScheduleOccurrence,
+        CommittedOccurrenceReplay,
+        TurnInvokedByAgent,
+        ValidAutonomyPostureCarrier,
+        TurnCoverageComplete,
+        RecordedCoverageTurnKey,
+        TurnCoverageBounded,
+        TurnSnapshotAuthorized,
+        ResourceOwnedByPrincipal,
+        AttestedResponsibilityHorizonComplete,
+        AttestedDelegationHorizonComplete,
+        AttestedParentTaskDelegationLedgerComplete,
+        AttestedSwarmMissionHorizonComplete,
+        AttestedAutomationHorizonComplete,
+        ResponsibilityAssigned,
+        ResponsibilitySubscriptionRevoked,
+        MandateIssuedForResponsibility,
+        MandateRevoked,
+        ParentTurnDelegationDeclared,
+        SubagentDelegationRequested,
+        DelegationRequestsToolScope,
+        ParentOperationRefusedByHuman,
+        ForkFrozenCreationSnapshot,
+        ForkClonesLiveCredentialOrEffect,
+        DelegationAdmittedRecord,
+        SubagentContributionSubmitted,
+        DuplicateContributionReplay,
+        UnreconciledReviewerDispute,
+        ChildDelegationStateRecorded,
+        DurableEffectReconciliationEvidence,
+        DoubleReleasedUncertainParcel,
+        SwarmMissionAdmitted,
+        SwarmCoordinatorStatus,
+        SwarmCellPrepared,
+        SwarmCellActiveLease,
+        SwarmCellClaimRequested,
+        SwarmPriorHolderRecorded,
+        SwarmLocalLeaseClockExpired,
+        PriorHolderQuiescentOrFenced,
+        SwarmParcelAllocated,
+        SwarmMissionLedger,
+        LostHolderUncertainParcelReused,
+        SwarmQuotaState,
+        QuotaResetAttemptedEnvelopeExpansion,
+        AutomationSchedulePublished,
+        AutomationScheduleRevoked,
+        AutomationOccurrenceRequested,
+        AutomationOccurrenceCommittedRevision
+    }
+
+    // =========================================================================
+    // SUBDOMÍNIO D — RESPONSABILIDADES E MANDATOS (`CO08`, `CO10`, `CO12`)
+    // =========================================================================
+    // Helpers locais autossuficientes em `CoordinationTheory` (isolamento de gás de `HarnessWorldTheory`)
+    relation CoordConflictingTurnInvocation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation CoordConflictingTurnSnapshot {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation CoordConflictingResourceOwner {
+        role target: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation CoordConflictingAutonomyPosture {
+        role agent: AgentProfile
+        role principal: std::world::security::Principal
+        premise_origin : $consequence_only
+    }
+
+    relation CoordEffectiveDelegationChain {
+        role root_principal: std::world::security::Principal
+        role delegatee: std::world::security::Principal
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation CoordEffectiveAgentToolScope {
+        role agent: AgentProfile
+        role principal: std::world::security::Principal
+        role tool: CapabilityTool
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation RequestedChildToolScope {
+        role tool: CapabilityTool
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation RecordedDelegationInCoord {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation DistinctTurnTaskDelegation {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    rule ProjectRequestedChildToolScope using CoordinationTheory {
+        when DelegationRequestsToolScope(tool: ?tl, target_scope: ?sc)
+        where ?tl == ?tl
+        derive positive RequestedChildToolScope(tool: ?tl, target_scope: ?sc)
+    }
+
+    rule DetectCoordTurnConflictCount using CoordinationTheory {
+        when TurnInvokedByAgent(turn: ?t)
+        aggregate ?cnt = COUNT(TurnInvokedByAgent) by TurnInvokedByAgent.turn as ?t
+        where ?cnt > 1
+        derive positive CoordConflictingTurnInvocation(turn: ?t)
+    }
+
+    rule DetectCoordConflictingSnapshotCount using CoordinationTheory {
+        when TurnSnapshotAuthorized(turn: ?t)
+        aggregate ?cnt = COUNT(TurnSnapshotAuthorized) by TurnSnapshotAuthorized.turn as ?t
+        where ?cnt > 1
+        derive positive CoordConflictingTurnSnapshot(turn: ?t)
+    }
+
+    rule DetectCoordConflictingAutonomyCount using CoordinationTheory {
+        when AgentAutonomyConfig(agent: ?ag, principal: ?pr)
+        aggregate ?cnt = COUNT(AgentAutonomyConfig) by AgentAutonomyConfig.agent as ?ag, AgentAutonomyConfig.principal as ?pr
+        where ?cnt > 1
+        derive positive CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+    }
+
+    rule DetectCoordOpenAutonomy using CoordinationTheory {
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?pr)
+        naf ValidAutonomyPostureCarrier(posture: ?pos)
+        derive positive CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+    }
+
+    rule CoordDelegationBase using CoordinationTheory {
+        when DelegatedTargetScope(delegator: ?p1, delegatee: ?p2, target_scope: ?sc)
+        where ?p1 == ?p1
+        derive positive CoordEffectiveDelegationChain(root_principal: ?p1, delegatee: ?p2, target_scope: ?sc)
+    }
+
+    rule CoordDelegationTransitive using CoordinationTheory {
+        when DelegatedTargetScope(delegator: ?p1, delegatee: ?p2, target_scope: ?sc)
+        when CoordEffectiveDelegationChain(root_principal: ?p2, delegatee: ?p3, target_scope: ?sc)
+        derive positive CoordEffectiveDelegationChain(root_principal: ?p1, delegatee: ?p3, target_scope: ?sc)
+    }
+
+    rule CoordDirectAgentScope using CoordinationTheory {
+        when RequestedChildToolScope(tool: ?tl, target_scope: ?sc)
+        when AgentPermittedTool(agent: ?ag, tool: ?tl, target_scope: ?sc)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?pr)
+        when ValidAutonomyPostureCarrier(posture: ?pos)
+        naf CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        naf CoordConflictingResourceOwner(target: ?sc)
+        derive positive CoordEffectiveAgentToolScope(agent: ?ag, principal: ?pr, tool: ?tl, target_scope: ?sc)
+    }
+
+    rule CoordDelegatedAgentScope using CoordinationTheory {
+        when RequestedChildToolScope(tool: ?tl, target_scope: ?sc)
+        when AgentPermittedTool(agent: ?ag, tool: ?tl, target_scope: ?sc)
+        when CoordEffectiveDelegationChain(root_principal: ?root_p, delegatee: ?del_p, target_scope: ?sc)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?root_p)
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?del_p)
+        when ValidAutonomyPostureCarrier(posture: ?pos)
+        naf CoordConflictingAutonomyPosture(agent: ?ag, principal: ?del_p)
+        naf CoordConflictingResourceOwner(target: ?sc)
+        derive positive CoordEffectiveAgentToolScope(agent: ?ag, principal: ?del_p, tool: ?tl, target_scope: ?sc)
+    }
+
+    relation ResponsibilityHorizonComplete {
+        role turn: Turn
+        role responsibility: Responsibility
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingResponsibilityRecord {
+        role responsibility: Responsibility
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingMandateRecord {
+        role mandate: Mandate
+        premise_origin : $consequence_only
+    }
+
+    relation PrincipalAuthorizedToIssueMandateOnScope {
+        role issuer_principal: std::world::security::Principal
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation MandateOrResponsibilityHardBlocked {
+        role responsibility: Responsibility
+        role mandate: Mandate
+        premise_origin : $consequence_only
+    }
+
+    relation ActiveMandatedAuthorityForTurn {
+        role turn: Turn
+        role responsibility: Responsibility
+        role mandate: Mandate
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation StructuralMandateCoversScope {
+        role turn: Turn
+        role mandate: Mandate
+        role agent: AgentProfile
+        role principal: std::world::security::Principal
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation DelegationScopeOutsideMandateAtTurn {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation DelegationAlreadySpawnedOrTerminal {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation SubagentDelegationSpawnBlocked {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ContributionIntegrationBlockedAtTurn {
+        role turn: Turn
+        role contribution: SubagentContribution
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation SpawnTurnHasValidParentInvocation {
+        role turn: Turn
+        role parent_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation SpawnTurnScopeOutsideActiveMandate {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ActiveMandateCoversScope {
+        role turn: Turn
+        role mandate: Mandate
+        role agent: AgentProfile
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation ResponsibilityAccountableRecordIntact {
+        role turn: Turn
+        role responsibility: Responsibility
+        premise_origin : $consequence_only
+    }
+
+    rule ResponsibilityHorizonByTotal using CoordinationTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ResponsibilityAssigned(responsibility: ?r)
+        derive positive ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+    }
+
+    rule ResponsibilityHorizonByBounded using CoordinationTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r)
+        derive positive ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+    }
+
+    rule DetectConflictingResponsibilityCount using CoordinationTheory {
+        when ResponsibilityAssigned(responsibility: ?r)
+        aggregate ?cnt = COUNT(ResponsibilityAssigned) by ResponsibilityAssigned.responsibility as ?r
+        where ?cnt > 1
+        derive positive ConflictingResponsibilityRecord(responsibility: ?r)
+    }
+
+    rule DetectConflictingMandateCount using CoordinationTheory {
+        when MandateIssuedForResponsibility(mandate: ?m)
+        aggregate ?cnt = COUNT(MandateIssuedForResponsibility) by MandateIssuedForResponsibility.mandate as ?m
+        where ?cnt > 1
+        derive positive ConflictingMandateRecord(mandate: ?m)
+    }
+
+    rule DetectCoordConflictingResourceOwnerCount using CoordinationTheory {
+        when ResourceOwnedByPrincipal(target: ?sc)
+        aggregate ?cnt = COUNT(ResourceOwnedByPrincipal) by ResourceOwnedByPrincipal.target as ?sc
+        where ?cnt > 1
+        derive positive CoordConflictingResourceOwner(target: ?sc)
+    }
+
+    rule MandateIssuerByDirectOwnership using CoordinationTheory {
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?iss)
+        naf CoordConflictingResourceOwner(target: ?sc)
+        derive positive PrincipalAuthorizedToIssueMandateOnScope(issuer_principal: ?iss, target_scope: ?sc)
+    }
+
+    rule MandateIssuerByDelegationChain using CoordinationTheory {
+        when CoordEffectiveDelegationChain(root_principal: ?root_p, delegatee: ?iss, target_scope: ?sc)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?root_p)
+        naf CoordConflictingResourceOwner(target: ?sc)
+        derive positive PrincipalAuthorizedToIssueMandateOnScope(issuer_principal: ?iss, target_scope: ?sc)
+    }
+
+    rule BlockActionOnRevokedMandate using CoordinationTheory {
+        when MandateRevoked(mandate: ?m)
+        when MandateIssuedForResponsibility(mandate: ?m, responsibility: ?r)
+        where ?m == ?m
+        derive positive MandateOrResponsibilityHardBlocked(responsibility: ?r, mandate: ?m)
+    }
+
+    rule BlockActionOnRevokedResponsibilitySubscription using CoordinationTheory {
+        when ResponsibilitySubscriptionRevoked(responsibility: ?r)
+        when MandateIssuedForResponsibility(mandate: ?m, responsibility: ?r)
+        where ?r == ?r
+        derive positive MandateOrResponsibilityHardBlocked(responsibility: ?r, mandate: ?m)
+    }
+
+    rule DeriveStructuralMandateCoversScope using CoordinationTheory {
+        when ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        when MandateIssuedForResponsibility(
+            mandate: ?m,
+            responsibility: ?r,
+            issuer_principal: ?iss,
+            holder_agent: ?ag,
+            holder_principal: ?pr
+        )
+        when PrincipalAuthorizedToIssueMandateOnScope(issuer_principal: ?iss, target_scope: ?sc)
+        naf CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        naf ConflictingResponsibilityRecord(responsibility: ?r)
+        naf ConflictingMandateRecord(mandate: ?m)
+        naf MandateOrResponsibilityHardBlocked(responsibility: ?r, mandate: ?m)
+        derive positive StructuralMandateCoversScope(turn: ?t, mandate: ?m, agent: ?ag, principal: ?pr, target_scope: ?sc)
+    }
+
+    rule DeriveActiveMandatedAuthorityForTurn using CoordinationTheory {
+        when ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        when MandateIssuedForResponsibility(
+            mandate: ?m,
+            responsibility: ?r,
+            issuer_principal: ?iss,
+            holder_agent: ?ag,
+            holder_principal: ?pr
+        )
+        when PrincipalAuthorizedToIssueMandateOnScope(issuer_principal: ?iss, target_scope: ?sc)
+        naf CoordConflictingTurnInvocation(turn: ?t)
+        naf CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        naf ConflictingResponsibilityRecord(responsibility: ?r)
+        naf ConflictingMandateRecord(mandate: ?m)
+        naf MandateOrResponsibilityHardBlocked(responsibility: ?r, mandate: ?m)
+        derive positive ActiveMandatedAuthorityForTurn(turn: ?t, responsibility: ?r, mandate: ?m, agent: ?ag)
+        derive positive ActiveMandateCoversScope(turn: ?t, mandate: ?m, agent: ?ag, target_scope: ?sc)
+    }
+
+    rule DeriveResponsibilityAccountableIntact using CoordinationTheory {
+        when ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r)
+        naf ConflictingResponsibilityRecord(responsibility: ?r)
+        derive positive ResponsibilityAccountableRecordIntact(turn: ?t, responsibility: ?r)
+    }
+
+    // =========================================================================
+    // SUBDOMÍNIO E — DELEGAÇÃO DE SUBAGENTES, INTEGRAÇÃO CAS E RECONCILIAÇÃO (`CO01–CO09`)
+    // =========================================================================
+    relation DelegationHorizonComplete {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ParentTaskDelegationHorizonComplete {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        premise_origin : $consequence_only
+    }
+
+    relation ValidSpawnKindCarrier {
+        role kind: DelegationSpawnKind
+        premise_origin : $consequence_only
+    }
+
+    relation ValidContributionEvalCarrier {
+        role status: ContributionEvaluationStatus
+        premise_origin : $consequence_only
+    }
+
+    relation ValidChildLifecycleCarrier {
+        role state: ChildDelegationLifecycleState
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingDelegationRequest {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingAdmittedDelegationRecord {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingContributionRecord {
+        role contribution: SubagentContribution
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingChildLifecycleState {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingReconciliationReceipt {
+        role receipt: EffectReconciliationReceipt
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingDelegationReconciliation {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation DelegationRequestsAnyToolOnScope {
+        role delegation: SubagentDelegation
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation DelegationHasRequestedToolScope {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ChildExceedsParentToolScope {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation DelegationBypassesHumanRefusal {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation SpawnModeRequirementsSatisfied {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation IntrinsicConflictingAdmittedRecord {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation IntrinsicConflictingChildLifecycle {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation IntrinsicDelegationInvalid {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ParentTaskHasIntrinsicChildConflict {
+        role parent_task: CooperativeTask
+        premise_origin : $consequence_only
+    }
+
+    relation SiblingStructurallySettledAtTurn {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation DistinctActiveOpenSiblingPair {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        role sibling: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation PositiveTurnTaskDelegationParcel {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        role delegation: SubagentDelegation
+        role parcel: Integer
+        premise_origin : $consequence_only
+    }
+
+    relation SubagentDelegationHardBlocked {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation SubagentDelegationEligible {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ContributionIntegrationHardBlocked {
+        role contribution: SubagentContribution
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ContributionIntegrationEligible {
+        role turn: Turn
+        role contribution: SubagentContribution
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation UncertainEffectReconciledAtCurrentGen {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        role receipt: EffectReconciliationReceipt
+        premise_origin : $consequence_only
+    }
+
+    relation AnyValidReconciliationForDelegation {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation DelegationSettledForClosure {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ParentTaskHasChildDelegation {
+        role parent_task: CooperativeTask
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ParentTaskHasAnyChild {
+        role parent_task: CooperativeTask
+        premise_origin : $consequence_only
+    }
+
+    relation ParentTaskHasUnsettledChild {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        premise_origin : $consequence_only
+    }
+
+    relation ParentTaskClosureEligible {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        premise_origin : $consequence_only
+    }
+
+    rule DelegationHorizonByTotal using CoordinationTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when RecordedDelegationInCoord(delegation: ?d)
+        derive positive DelegationHorizonComplete(turn: ?t, delegation: ?d)
+    }
+
+    rule DelegationHorizonByBounded using CoordinationTheory {
+        when AttestedDelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when AttestedParentTaskDelegationLedgerComplete(turn: ?t, parent_task: ?pt)
+        when TurnCoverageBounded(turn: ?t)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa)
+        when DelegationHasRequestedToolScope(delegation: ?d)
+        when TurnInvokedByAgent(turn: ?rt, agent: ?pa)
+        derive positive DelegationHorizonComplete(turn: ?t, delegation: ?d)
+    }
+
+    rule EnumAllCoordinationCarriersStatic using CoordinationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        where ?t == ?t
+        derive positive ValidSpawnKindCarrier(kind: FreshSpawnDelegation)
+        derive positive ValidSpawnKindCarrier(kind: FrozenContextForkDelegation)
+        derive positive ValidContributionEvalCarrier(status: ContributionMeetsCriteria)
+        derive positive ValidContributionEvalCarrier(status: ContributionFailsCriteria)
+        derive positive ValidContributionEvalCarrier(status: ContributionConflictingDispute)
+        derive positive ValidChildLifecycleCarrier(state: ChildDelegationActiveOpen)
+        derive positive ValidChildLifecycleCarrier(state: ChildDelegationCompletedClean)
+        derive positive ValidChildLifecycleCarrier(state: ChildDelegationCancelledBeforeExposure)
+        derive positive ValidChildLifecycleCarrier(state: ChildDelegationCancelledUncertain)
+    }
+
+    rule ParentTaskHorizonByTotal using CoordinationTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ParentTaskHasAnyChild(parent_task: ?pt)
+        derive positive ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+    }
+
+    rule ParentTaskHorizonByBounded using CoordinationTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedParentTaskDelegationLedgerComplete(turn: ?t, parent_task: ?pt)
+        when ParentTaskHasAnyChild(parent_task: ?pt)
+        derive positive ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+    }
+
+    rule DetectConflictingDelegationReqCount using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d)
+        aggregate ?cnt = COUNT(SubagentDelegationRequested) by SubagentDelegationRequested.delegation as ?d
+        where ?cnt > 1
+        derive positive ConflictingDelegationRequest(delegation: ?d)
+    }
+
+    rule DetectConflictingForkSnapshotCount using CoordinationTheory {
+        when ForkFrozenCreationSnapshot(delegation: ?d)
+        aggregate ?cnt = COUNT(ForkFrozenCreationSnapshot) by ForkFrozenCreationSnapshot.delegation as ?d
+        where ?cnt > 1
+        derive positive ConflictingDelegationRequest(delegation: ?d)
+    }
+
+    rule DetectConflictingParentTurnDeclaredCount using CoordinationTheory {
+        when ParentTurnDelegationDeclared(delegation: ?d)
+        aggregate ?cnt = COUNT(ParentTurnDelegationDeclared) by ParentTurnDelegationDeclared.delegation as ?d
+        where ?cnt > 1
+        derive positive ConflictingDelegationRequest(delegation: ?d)
+    }
+
+    rule DetectConflictingAdmittedDelegationCount using CoordinationTheory {
+        when DelegationAdmittedRecord(delegation: ?d)
+        aggregate ?cnt = COUNT(DelegationAdmittedRecord) by DelegationAdmittedRecord.delegation as ?d
+        where ?cnt > 1
+        derive positive ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive IntrinsicConflictingAdmittedRecord(delegation: ?d)
+    }
+
+    rule DetectConflictingContributionCount using CoordinationTheory {
+        when SubagentContributionSubmitted(contribution: ?c)
+        aggregate ?cnt = COUNT(SubagentContributionSubmitted) by SubagentContributionSubmitted.contribution as ?c
+        where ?cnt > 1
+        derive positive ConflictingContributionRecord(contribution: ?c)
+    }
+
+    rule DetectConflictingChildLifecycleCount using CoordinationTheory {
+        when ChildDelegationStateRecorded(delegation: ?d)
+        aggregate ?cnt = COUNT(ChildDelegationStateRecorded) by ChildDelegationStateRecorded.delegation as ?d
+        where ?cnt > 1
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule DetectOpenChildLifecycleCarrier using CoordinationTheory {
+        when ChildDelegationStateRecorded(delegation: ?d, state: ?st)
+        naf ValidChildLifecycleCarrier(state: ?st)
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule DetectConflictingReconciliationReceiptCount using CoordinationTheory {
+        when DurableEffectReconciliationEvidence(receipt: ?rc)
+        aggregate ?cnt = COUNT(DurableEffectReconciliationEvidence) by DurableEffectReconciliationEvidence.receipt as ?rc
+        where ?cnt > 1
+        derive positive ConflictingReconciliationReceipt(receipt: ?rc)
+    }
+
+    rule DetectMultipleReceiptsForDelegationCount using CoordinationTheory {
+        when DurableEffectReconciliationEvidence(delegation: ?d)
+        aggregate ?cnt = COUNT(DurableEffectReconciliationEvidence) by DurableEffectReconciliationEvidence.delegation as ?d
+        where ?cnt > 1
+        derive positive ConflictingDelegationReconciliation(delegation: ?d)
+    }
+
+    rule MarkDelegationHasRequestedToolScope using CoordinationTheory {
+        when DelegationRequestsToolScope(delegation: ?d, target_scope: ?sc)
+        where ?d == ?d
+        derive positive DelegationHasRequestedToolScope(delegation: ?d)
+        derive positive DelegationRequestsAnyToolOnScope(delegation: ?d, target_scope: ?sc)
+    }
+
+    rule DeriveSpawnTurnHasValidParentInvocation using CoordinationTheory {
+        when SubagentDelegationRequested(turn: ?rt, parent_agent: ?pag)
+        when TurnInvokedByAgent(turn: ?rt, agent: ?pag)
+        naf CoordConflictingTurnInvocation(turn: ?rt)
+        derive positive SpawnTurnHasValidParentInvocation(turn: ?rt, parent_agent: ?pag)
+    }
+
+    rule DetectDelegationMissingOrSpoofedParentInvocation using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_agent: ?pag)
+        naf SpawnTurnHasValidParentInvocation(turn: ?rt, parent_agent: ?pag)
+        derive positive ChildExceedsParentToolScope(delegation: ?d)
+    }
+
+    rule DetectChildToolScopeOutsideMandateAtTurn using CoordinationTheory {
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_agent: ?pag, mandate: ?m)
+        when TurnInvokedByAgent(turn: ?rt, agent: ?pag, principal: ?pr)
+        when DelegationRequestsAnyToolOnScope(delegation: ?d, target_scope: ?sc)
+        naf StructuralMandateCoversScope(turn: ?t, mandate: ?m, agent: ?pag, principal: ?pr, target_scope: ?sc)
+        derive positive DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+    }
+
+    rule DetectSpawnTurnScopeOutsideActiveMandate using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, parent_agent: ?pag, mandate: ?m)
+        when DelegationRequestsAnyToolOnScope(delegation: ?d, target_scope: ?sc)
+        naf ActiveMandateCoversScope(turn: ?t, mandate: ?m, agent: ?pag, target_scope: ?sc)
+        derive positive SpawnTurnScopeOutsideActiveMandate(turn: ?t, delegation: ?d)
+    }
+
+    rule DetectChildExceedingParentToolScope using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, parent_agent: ?pag)
+        when TurnInvokedByAgent(turn: ?t, agent: ?pag, principal: ?pr)
+        when DelegationRequestsToolScope(delegation: ?d, tool: ?tl, target_scope: ?sc)
+        naf CoordEffectiveAgentToolScope(agent: ?pag, principal: ?pr, tool: ?tl, target_scope: ?sc)
+        derive positive ChildExceedsParentToolScope(delegation: ?d)
+    }
+
+    rule DetectDelegationBypassingHumanRefusal using CoordinationTheory {
+        when ParentOperationRefusedByHuman(parent_task: ?pt, target_scope: ?sc)
+        when SubagentDelegationRequested(delegation: ?d, parent_task: ?pt)
+        when DelegationRequestsAnyToolOnScope(delegation: ?d, target_scope: ?sc)
+        derive positive DelegationBypassesHumanRefusal(delegation: ?d)
+    }
+
+    rule DeriveSpawnModeFreshSatisfied using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, spawn_kind: FreshSpawnDelegation)
+        naf ForkClonesLiveCredentialOrEffect(delegation: ?d)
+        derive positive SpawnModeRequirementsSatisfied(turn: ?t, delegation: ?d)
+    }
+
+    rule DeriveSpawnModeForkSatisfied using CoordinationTheory {
+        when ForkFrozenCreationSnapshot(delegation: ?d, snapshot: ?w)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, spawn_kind: FrozenContextForkDelegation)
+        when TurnSnapshotAuthorized(turn: ?t, world: ?w)
+        naf CoordConflictingTurnSnapshot(turn: ?t)
+        naf ForkClonesLiveCredentialOrEffect(delegation: ?d)
+        derive positive SpawnModeRequirementsSatisfied(turn: ?t, delegation: ?d)
+    }
+
+    rule BlockDelegationOnScopeExceed using CoordinationTheory {
+        when ChildExceedsParentToolScope(delegation: ?d)
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnRefusalBypass using CoordinationTheory {
+        when DelegationBypassesHumanRefusal(delegation: ?d)
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnCredentialClone using CoordinationTheory {
+        when ForkClonesLiveCredentialOrEffect(delegation: ?d)
+        where ?d == ?d
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnOpenSpawnCarrier using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, spawn_kind: ?sk)
+        naf ValidSpawnKindCarrier(kind: ?sk)
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnRefusalBypassAdmitted using CoordinationTheory {
+        when ParentOperationRefusedByHuman(parent_task: ?pt, target_scope: ?sc)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, target_scope: ?sc)
+        where ?d == ?d
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnSelfDelegation using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, parent_agent: ?same_ag, child_agent: ?same_ag)
+        where ?d == ?d
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnDepthLow using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, depth: ?dp)
+        where ?dp < 1
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnDepthHigh using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, depth: ?dp)
+        where ?dp > 2
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnSiblingsLow using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, active_siblings: ?sb)
+        where ?sb < 0
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnSiblingsHigh using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, active_siblings: ?sb)
+        where ?sb >= 4
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnParcelNonPositive using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, delegated_parcel: ?par)
+        where ?par <= 0
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnParcelExceedingParentBudget using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, parent_available_budget: ?pb, delegated_parcel: ?par)
+        where ?par > ?pb
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnNonPositiveGeneration using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, generation: ?g)
+        where ?g <= 0
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnMissingRequestedToolScope using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d)
+        naf DelegationHasRequestedToolScope(delegation: ?d)
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule BlockDelegationOnUnsatisfiedSpawnMode using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t)
+        naf SpawnModeRequirementsSatisfied(turn: ?t, delegation: ?d)
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule MarkIntrinsicInvalidFromConflictingReq using CoordinationTheory {
+        when ConflictingDelegationRequest(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+    rule MarkIntrinsicInvalidFromConflictingAdmitted using CoordinationTheory {
+        when IntrinsicConflictingAdmittedRecord(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+    rule MarkIntrinsicInvalidFromConflictingLifecycle using CoordinationTheory {
+        when IntrinsicConflictingChildLifecycle(delegation: ?d)
+        derive positive IntrinsicDelegationInvalid(delegation: ?d)
+    }
+
+    rule TaintParentTaskOnChildLifecycleConflict using CoordinationTheory {
+        when IntrinsicConflictingChildLifecycle(delegation: ?sib)
+        when ChildDelegationStateRecorded(delegation: ?sib, parent_task: ?pt)
+        derive positive ParentTaskHasIntrinsicChildConflict(parent_task: ?pt)
+    }
+    rule TaintParentTaskOnAdmittedConflict using CoordinationTheory {
+        when IntrinsicConflictingAdmittedRecord(delegation: ?sib)
+        when DelegationAdmittedRecord(delegation: ?sib, parent_task: ?pt)
+        derive positive ParentTaskHasIntrinsicChildConflict(parent_task: ?pt)
+    }
+    rule TaintParentTaskOnConflictingRequest using CoordinationTheory {
+        when ConflictingDelegationRequest(delegation: ?sib)
+        when SubagentDelegationRequested(delegation: ?sib, parent_task: ?pt)
+        derive positive ParentTaskHasIntrinsicChildConflict(parent_task: ?pt)
+    }
+    rule BlockDelegationOnTaintedParentTask using CoordinationTheory {
+        when ParentTaskHasIntrinsicChildConflict(parent_task: ?pt)
+        when SubagentDelegationRequested(delegation: ?d, parent_task: ?pt)
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+    }
+
+    // Estrato 2 — Liquidação estrutural de irmão antes da contagem de concorrência `< 4`
+    rule DeriveSiblingSettledCompletedClean using CoordinationTheory {
+        when DelegationHorizonComplete(turn: ?t, delegation: ?sib)
+        when DelegationAdmittedRecord(delegation: ?sib, parent_task: ?pt)
+        when ChildDelegationStateRecorded(delegation: ?sib, parent_task: ?pt, state: ChildDelegationCompletedClean)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?sib)
+        naf IntrinsicDelegationInvalid(delegation: ?sib)
+        derive positive SiblingStructurallySettledAtTurn(turn: ?t, delegation: ?sib)
+    }
+    rule DeriveSiblingSettledCancelledBeforeExposure using CoordinationTheory {
+        when DelegationHorizonComplete(turn: ?t, delegation: ?sib)
+        when ChildDelegationStateRecorded(delegation: ?sib, state: ChildDelegationCancelledBeforeExposure)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?sib)
+        naf IntrinsicDelegationInvalid(delegation: ?sib)
+        derive positive SiblingStructurallySettledAtTurn(turn: ?t, delegation: ?sib)
+    }
+    rule DeriveSiblingSettledReconciledUncertain using CoordinationTheory {
+        when DelegationHorizonComplete(turn: ?t, delegation: ?sib)
+        when DelegationAdmittedRecord(delegation: ?sib, parent_task: ?pt, active_generation: ?agen)
+        when ChildDelegationStateRecorded(delegation: ?sib, parent_task: ?pt, state: ChildDelegationCancelledUncertain)
+        when DurableEffectReconciliationEvidence(receipt: ?rc, delegation: ?sib, reconciled_generation: ?agen)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?sib)
+        naf IntrinsicDelegationInvalid(delegation: ?sib)
+        naf ConflictingReconciliationReceipt(receipt: ?rc)
+        naf ConflictingDelegationReconciliation(delegation: ?sib)
+        naf DoubleReleasedUncertainParcel(delegation: ?sib)
+        derive positive SiblingStructurallySettledAtTurn(turn: ?t, delegation: ?sib)
+    }
+
+    rule ProjectUnsettledSiblingForSpawn using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, parent_task: ?pt)
+        when ParentTaskHasChildDelegation(parent_task: ?pt, delegation: ?sib)
+        where ?d != ?sib
+        naf DelegationAlreadySpawnedOrTerminal(delegation: ?d)
+        naf SiblingStructurallySettledAtTurn(turn: ?t, delegation: ?sib)
+        derive positive DistinctActiveOpenSiblingPair(turn: ?t, delegation: ?d, sibling: ?sib)
+    }
+
+    rule BlockSpawnOnActualActiveSiblingsAtOrAboveLimit using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t)
+        naf DelegationAlreadySpawnedOrTerminal(delegation: ?d)
+        aggregate ?actual_sibs = COUNT(DistinctActiveOpenSiblingPair) by DistinctActiveOpenSiblingPair.turn as ?t, DistinctActiveOpenSiblingPair.delegation as ?d
+        where ?actual_sibs >= 4
+        derive positive SubagentDelegationSpawnBlocked(turn: ?t, delegation: ?d)
+    }
+
+    rule BlockSpawnOnUnderreportedActiveSiblings using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, active_siblings: ?sb)
+        naf DelegationAlreadySpawnedOrTerminal(delegation: ?d)
+        aggregate ?actual_sibs = COUNT(DistinctActiveOpenSiblingPair) by DistinctActiveOpenSiblingPair.turn as ?t, DistinctActiveOpenSiblingPair.delegation as ?d
+        where ?sb < ?actual_sibs
+        derive positive SubagentDelegationSpawnBlocked(turn: ?t, delegation: ?d)
+    }
+
+    rule ProjectDistinctTurnTaskDelegation using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt)
+        where ?d == ?d
+        derive positive DistinctTurnTaskDelegation(turn: ?rt, parent_task: ?pt, delegation: ?d)
+    }
+
+    rule BlockDelegationOnSameTurnConcurrentSiblingsAtOrAboveLimit using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt)
+        aggregate ?same_turn_cnt = COUNT(DistinctTurnTaskDelegation) by DistinctTurnTaskDelegation.turn as ?rt, DistinctTurnTaskDelegation.parent_task as ?pt
+        where ?same_turn_cnt >= 5
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+    }
+
+    rule ProjectPositiveTurnTaskDelegationParcel using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, parent_task: ?pt, delegated_parcel: ?par)
+        where ?par > 0
+        naf ConflictingDelegationRequest(delegation: ?d)
+        derive positive PositiveTurnTaskDelegationParcel(turn: ?t, parent_task: ?pt, delegation: ?d, parcel: ?par)
+    }
+
+    rule BlockDelegationOnConcurrentSplitParcelsExceedingBudget using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, parent_task: ?pt, parent_available_budget: ?pb)
+        aggregate ?tot_par = SUM(PositiveTurnTaskDelegationParcel.parcel) by PositiveTurnTaskDelegationParcel.turn as ?t, PositiveTurnTaskDelegationParcel.parent_task as ?pt
+        where ?tot_par > ?pb
+        derive positive SubagentDelegationHardBlocked(delegation: ?d)
+    }
+
+    rule MarkDelegationAlreadyAdmittedForSpawn using CoordinationTheory {
+        when DelegationAdmittedRecord(delegation: ?d)
+        where ?d == ?d
+        derive positive DelegationAlreadySpawnedOrTerminal(delegation: ?d)
+    }
+
+    rule MarkDelegationAlreadyRecordedStateForSpawn using CoordinationTheory {
+        when ChildDelegationStateRecorded(delegation: ?d)
+        where ?d == ?d
+        derive positive DelegationAlreadySpawnedOrTerminal(delegation: ?d)
+    }
+
+    rule ProjectPermanentBlockToSpawnBlocked using CoordinationTheory {
+        when SubagentDelegationHardBlocked(delegation: ?d)
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        derive positive SubagentDelegationSpawnBlocked(turn: ?t, delegation: ?d)
+    }
+
+    rule ProjectPermanentBlockToSpawnTurn using CoordinationTheory {
+        when SubagentDelegationHardBlocked(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t)
+        derive positive SubagentDelegationSpawnBlocked(turn: ?t, delegation: ?d)
+    }
+
+    rule ProjectAlreadyTerminalToSpawnBlocked using CoordinationTheory {
+        when DelegationAlreadySpawnedOrTerminal(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t)
+        where ?d == ?d
+        derive positive SubagentDelegationSpawnBlocked(turn: ?t, delegation: ?d)
+    }
+
+    rule ProjectMandateScopeOutsideToSpawnBlocked using CoordinationTheory {
+        when DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+        derive positive SubagentDelegationSpawnBlocked(turn: ?t, delegation: ?d)
+    }
+
+    rule DetectCrossRelationDeclaredTurnVsReqTurn using CoordinationTheory {
+        when ParentTurnDelegationDeclared(turn: ?t1, delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t2)
+        where ?t1 != ?t2
+        derive positive ConflictingDelegationRequest(delegation: ?d)
+    }
+
+    rule DeriveSubagentDelegationEligible using CoordinationTheory {
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+        when SubagentDelegationRequested(
+            delegation: ?d,
+            turn: ?t,
+            parent_task: ?pt,
+            parent_agent: ?pag,
+            child_agent: ?cag,
+            mandate: ?m,
+            depth: ?dp,
+            active_siblings: ?sib,
+            parent_available_budget: ?pab,
+            delegated_parcel: ?par,
+            generation: ?gen
+        )
+        when ActiveMandatedAuthorityForTurn(turn: ?t, mandate: ?m, agent: ?pag)
+        when SpawnModeRequirementsSatisfied(turn: ?t, delegation: ?d)
+        when DelegationHasRequestedToolScope(delegation: ?d)
+        where ?pag != ?cag
+        where ?dp >= 1
+        where ?dp <= 2
+        where ?sib >= 0
+        where ?sib < 4
+        where ?par > 0
+        where ?pab >= ?par
+        where ?gen > 0
+        naf SpawnTurnScopeOutsideActiveMandate(turn: ?t, delegation: ?d)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+        naf DelegationAlreadySpawnedOrTerminal(delegation: ?d)
+        naf ConflictingDelegationRequest(delegation: ?d)
+        naf ConflictingAdmittedDelegationRecord(delegation: ?d)
+        naf ConflictingChildLifecycleState(delegation: ?d)
+        naf SubagentDelegationHardBlocked(delegation: ?d)
+        naf SubagentDelegationSpawnBlocked(turn: ?t, delegation: ?d)
+        derive positive SubagentDelegationEligible(turn: ?t, delegation: ?d)
+    }
+
+    rule BlockContributionOnDuplicateReplay using CoordinationTheory {
+        when DuplicateContributionReplay(contribution: ?c)
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d)
+        where ?c == ?c
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnReviewerDispute using CoordinationTheory {
+        when UnreconciledReviewerDispute(contribution: ?c)
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d)
+        where ?c == ?c
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnStaleGeneration using CoordinationTheory {
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d, contribution_generation: ?cgen)
+        when DelegationAdmittedRecord(delegation: ?d, active_generation: ?agen)
+        where ?agen != ?cgen
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnSpoofedProducer using CoordinationTheory {
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d, producer_agent: ?pa)
+        when DelegationAdmittedRecord(delegation: ?d, child_agent: ?cag)
+        where ?cag != ?pa
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnOpenEvalCarrier using CoordinationTheory {
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d, evaluation: ?ev)
+        naf ValidContributionEvalCarrier(status: ?ev)
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnCancelledCleanDelegation using CoordinationTheory {
+        when ChildDelegationStateRecorded(delegation: ?d, state: ChildDelegationCancelledBeforeExposure)
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d)
+        where ?d == ?d
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnCancelledUncertainDelegation using CoordinationTheory {
+        when ChildDelegationStateRecorded(delegation: ?d, state: ChildDelegationCancelledUncertain)
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d)
+        where ?d == ?d
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnConflictingChildLifecycle using CoordinationTheory {
+        when ConflictingChildLifecycleState(delegation: ?d)
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d)
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnConflictingAdmittedRecord using CoordinationTheory {
+        when ConflictingAdmittedDelegationRecord(delegation: ?d)
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d)
+        derive positive ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+    }
+
+    rule ProjectPermanentContribBlockToTurn using CoordinationTheory {
+        when ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        derive positive ContributionIntegrationBlockedAtTurn(turn: ?t, contribution: ?c, delegation: ?d)
+    }
+
+    rule BlockContributionOnMandateScopeOutsideAtTurn using CoordinationTheory {
+        when DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+        when SubagentContributionSubmitted(contribution: ?c, delegation: ?d)
+        derive positive ContributionIntegrationBlockedAtTurn(turn: ?t, contribution: ?c, delegation: ?d)
+    }
+
+    rule DeriveContributionIntegrationEligible using CoordinationTheory {
+        when SubagentContributionSubmitted(
+            contribution: ?c,
+            delegation: ?d,
+            producer_agent: ?cag,
+            contribution_generation: ?agen,
+            evaluation: ContributionMeetsCriteria
+        )
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, child_agent: ?cag, active_generation: ?agen)
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+        naf ConflictingAdmittedDelegationRecord(delegation: ?d)
+        naf ConflictingContributionRecord(contribution: ?c)
+        naf ContributionIntegrationHardBlocked(contribution: ?c, delegation: ?d)
+        naf ContributionIntegrationBlockedAtTurn(turn: ?t, contribution: ?c, delegation: ?d)
+        derive positive ContributionIntegrationEligible(turn: ?t, contribution: ?c, delegation: ?d)
+    }
+
+    rule DeriveUncertainEffectReconciled using CoordinationTheory {
+        when DurableEffectReconciliationEvidence(
+            receipt: ?rc,
+            delegation: ?d,
+            reconciled_generation: ?agen
+        )
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ChildDelegationCancelledUncertain)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, active_generation: ?agen)
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+        naf ConflictingAdmittedDelegationRecord(delegation: ?d)
+        naf ConflictingChildLifecycleState(delegation: ?d)
+        naf ConflictingReconciliationReceipt(receipt: ?rc)
+        naf ConflictingDelegationReconciliation(delegation: ?d)
+        naf DoubleReleasedUncertainParcel(delegation: ?d)
+        derive positive UncertainEffectReconciledAtCurrentGen(turn: ?t, delegation: ?d, receipt: ?rc)
+        derive positive AnyValidReconciliationForDelegation(turn: ?t, delegation: ?d)
+    }
+
+    rule SettleDelegationByCompletedClean using CoordinationTheory {
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ChildDelegationCompletedClean)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+        naf ConflictingChildLifecycleState(delegation: ?d)
+        naf ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive DelegationSettledForClosure(turn: ?t, delegation: ?d)
+    }
+
+    rule SettleDelegationByCancelledBeforeExposure using CoordinationTheory {
+        when DelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when ChildDelegationStateRecorded(delegation: ?d, state: ChildDelegationCancelledBeforeExposure)
+        naf DelegationScopeOutsideMandateAtTurn(turn: ?t, delegation: ?d)
+        naf ConflictingChildLifecycleState(delegation: ?d)
+        naf ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive DelegationSettledForClosure(turn: ?t, delegation: ?d)
+    }
+
+    rule SettleDelegationByReconciledUncertain using CoordinationTheory {
+        when AnyValidReconciliationForDelegation(turn: ?t, delegation: ?d)
+        derive positive DelegationSettledForClosure(turn: ?t, delegation: ?d)
+    }
+
+    rule RegisterParentChildFromRequested using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, parent_task: ?pt)
+        where ?d == ?d
+        derive positive ParentTaskHasChildDelegation(parent_task: ?pt, delegation: ?d)
+        derive positive ParentTaskHasAnyChild(parent_task: ?pt)
+        derive positive RecordedDelegationInCoord(delegation: ?d)
+    }
+
+    rule DetectCrossRelationParentTaskAdmittedVsState using CoordinationTheory {
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt1)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt2)
+        where ?pt1 != ?pt2
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule DetectCrossRelationParentTaskReqVsState using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, parent_task: ?pt1)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt2)
+        where ?pt1 != ?pt2
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule DetectCrossRelationReqVsAdmittedTask using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, parent_task: ?pt1)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt2)
+        where ?pt1 != ?pt2
+        derive positive ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingAdmittedRecord(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule DetectCrossRelationReqVsAdmittedChild using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, child_agent: ?ca1)
+        when DelegationAdmittedRecord(delegation: ?d, child_agent: ?ca2)
+        where ?ca1 != ?ca2
+        derive positive ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingAdmittedRecord(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule DetectCrossRelationReqVsAdmittedGen using CoordinationTheory {
+        when SubagentDelegationRequested(delegation: ?d, generation: ?g1)
+        when DelegationAdmittedRecord(delegation: ?d, active_generation: ?g2)
+        where ?g1 != ?g2
+        derive positive ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingAdmittedRecord(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule DetectCrossRelationReqScopeVsAdmittedScope using CoordinationTheory {
+        when DelegationHasRequestedToolScope(delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, target_scope: ?sc)
+        naf DelegationRequestsAnyToolOnScope(delegation: ?d, target_scope: ?sc)
+        derive positive ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+        derive positive IntrinsicConflictingAdmittedRecord(delegation: ?d)
+        derive positive IntrinsicConflictingChildLifecycle(delegation: ?d)
+    }
+
+    rule PropagateConflictingDelegationReqToAdmittedAndState using CoordinationTheory {
+        when ConflictingDelegationRequest(delegation: ?d)
+        derive positive ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+    }
+
+    rule PropagateHardBlockedDelegationToAdmittedAndState using CoordinationTheory {
+        when SubagentDelegationHardBlocked(delegation: ?d)
+        derive positive ConflictingAdmittedDelegationRecord(delegation: ?d)
+        derive positive ConflictingChildLifecycleState(delegation: ?d)
+    }
+
+    rule RegisterParentChildFromAdmitted using CoordinationTheory {
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt)
+        where ?d == ?d
+        derive positive ParentTaskHasChildDelegation(parent_task: ?pt, delegation: ?d)
+        derive positive ParentTaskHasAnyChild(parent_task: ?pt)
+        derive positive RecordedDelegationInCoord(delegation: ?d)
+    }
+
+    rule RegisterParentChildFromState using CoordinationTheory {
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt)
+        where ?d == ?d
+        derive positive ParentTaskHasChildDelegation(parent_task: ?pt, delegation: ?d)
+        derive positive ParentTaskHasAnyChild(parent_task: ?pt)
+        derive positive RecordedDelegationInCoord(delegation: ?d)
+    }
+
+    rule DetectParentTaskUnsettledChild using CoordinationTheory {
+        when ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+        when ParentTaskHasChildDelegation(parent_task: ?pt, delegation: ?d)
+        naf DelegationSettledForClosure(turn: ?t, delegation: ?d)
+        derive positive ParentTaskHasUnsettledChild(turn: ?t, parent_task: ?pt)
+    }
+
+    rule DetectParentTaskOpenLifecycleCarrier using CoordinationTheory {
+        when ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+        when ChildDelegationStateRecorded(parent_task: ?pt, state: ?st)
+        naf ValidChildLifecycleCarrier(state: ?st)
+        derive positive ParentTaskHasUnsettledChild(turn: ?t, parent_task: ?pt)
+    }
+
+    rule DeriveParentTaskClosureEligible using CoordinationTheory {
+        when ParentTaskDelegationHorizonComplete(turn: ?t, parent_task: ?pt)
+        when ParentTaskHasAnyChild(parent_task: ?pt)
+        naf ParentTaskHasUnsettledChild(turn: ?t, parent_task: ?pt)
+        derive positive ParentTaskClosureEligible(turn: ?t, parent_task: ?pt)
+    }
+
+    // =========================================================================
+    // SUBDOMÍNIO F — ENXAMES DISTRIBUÍDOS: MISSÕES, LEASES, PARTIÇÃO E COTAS (`SW01–SW09`)
+    // =========================================================================
+    relation SwarmMissionHorizonComplete {
+        role turn: Turn
+        role mission: SwarmMission
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingSwarmMissionRecord {
+        role mission: SwarmMission
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingCoordinatorStatus {
+        role mission: SwarmMission
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingSwarmCellRecord {
+        role cell: SwarmWorkCell
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingSwarmLedger {
+        role mission: SwarmMission
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingSwarmQuotaState {
+        role mission: SwarmMission
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingSwarmActiveLease {
+        role cell: SwarmWorkCell
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingSwarmClaimRequest {
+        role cell: SwarmWorkCell
+        premise_origin : $consequence_only
+    }
+
+    relation ValidSwarmReadinessCarrier {
+        role readiness: SwarmCellReadiness
+        premise_origin : $consequence_only
+    }
+
+    relation ValidSwarmPlacementCarrier {
+        role placement: SwarmPlacementResolution
+        premise_origin : $consequence_only
+    }
+
+    relation ValidCoordinatorPresenceCarrier {
+        role status: SwarmCoordinatorPresence
+        premise_origin : $consequence_only
+    }
+
+    relation ValidQuotaFreshnessCarrier {
+        role freshness: QuotaObservationFreshness
+        premise_origin : $consequence_only
+    }
+
+    relation CompetingActiveSwarmLease {
+        role cell: SwarmWorkCell
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation UnfencedPriorCellHolder {
+        role cell: SwarmWorkCell
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ParcelExceedsMissionEnvelope {
+        role mission: SwarmMission
+        role parcel: SwarmBudgetParcel
+        premise_origin : $consequence_only
+    }
+
+    relation PositiveMissionParcel {
+        role mission: SwarmMission
+        role parcel: SwarmBudgetParcel
+        role units: Integer
+        premise_origin : $consequence_only
+    }
+
+    relation MissionParcelsExceedEnvelope {
+        role mission: SwarmMission
+        premise_origin : $consequence_only
+    }
+
+    relation ParcelDoubleAllocated {
+        role parcel: SwarmBudgetParcel
+        premise_origin : $consequence_only
+    }
+
+    relation SwarmCellClaimHardBlocked {
+        role mission: SwarmMission
+        role cell: SwarmWorkCell
+        role claimant: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation SwarmCellClaimEligible {
+        role turn: Turn
+        role mission: SwarmMission
+        role cell: SwarmWorkCell
+        role claimant: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation SwarmWorkerExposureHardBlocked {
+        role mission: SwarmMission
+        role cell: SwarmWorkCell
+        role worker: AgentProfile
+        role parcel: SwarmBudgetParcel
+        premise_origin : $consequence_only
+    }
+
+    relation SwarmWorkerExposureEligible {
+        role turn: Turn
+        role mission: SwarmMission
+        role cell: SwarmWorkCell
+        role worker: AgentProfile
+        role parcel: SwarmBudgetParcel
+        premise_origin : $consequence_only
+    }
+
+    rule EnumAllSwarmCarriersStatic using SwarmTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        where ?t == ?t
+        derive positive ValidSwarmReadinessCarrier(readiness: CellDependenciesReady)
+        derive positive ValidSwarmReadinessCarrier(readiness: CellBlockedOnDependency)
+        derive positive ValidSwarmPlacementCarrier(placement: ExplicitFspPlacementBound)
+        derive positive ValidSwarmPlacementCarrier(placement: AmbiguousOrMissingPlacement)
+        derive positive ValidCoordinatorPresenceCarrier(status: CoordinatorAuthorityPresent)
+        derive positive ValidCoordinatorPresenceCarrier(status: CoordinatorPartitionedOrUnreachable)
+        derive positive ValidQuotaFreshnessCarrier(freshness: FreshReconciledQuotaObs)
+        derive positive ValidQuotaFreshnessCarrier(freshness: ExpiredQuotaObs)
+        derive positive ValidQuotaFreshnessCarrier(freshness: DoubleDebitedQuotaObs)
+    }
+
+    rule SwarmHorizonByTotal using SwarmTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when SwarmMissionAdmitted(mission: ?m)
+        derive positive SwarmMissionHorizonComplete(turn: ?t, mission: ?m)
+    }
+
+    rule SwarmHorizonByBounded using SwarmTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedSwarmMissionHorizonComplete(turn: ?t, mission: ?m)
+        when SwarmMissionAdmitted(mission: ?m)
+        derive positive SwarmMissionHorizonComplete(turn: ?t, mission: ?m)
+    }
+
+    rule DetectConflictingSwarmMissionCount using SwarmTheory {
+        when SwarmMissionAdmitted(mission: ?m)
+        aggregate ?cnt = COUNT(SwarmMissionAdmitted) by SwarmMissionAdmitted.mission as ?m
+        where ?cnt > 1
+        derive positive ConflictingSwarmMissionRecord(mission: ?m)
+    }
+
+    rule DetectConflictingCoordinatorPresenceCount using SwarmTheory {
+        when SwarmCoordinatorStatus(mission: ?m)
+        aggregate ?cnt = COUNT(SwarmCoordinatorStatus) by SwarmCoordinatorStatus.mission as ?m
+        where ?cnt > 1
+        derive positive ConflictingCoordinatorStatus(mission: ?m)
+    }
+
+    rule DetectConflictingSwarmCellCount using SwarmTheory {
+        when SwarmCellPrepared(cell: ?c)
+        aggregate ?cnt = COUNT(SwarmCellPrepared) by SwarmCellPrepared.cell as ?c
+        where ?cnt > 1
+        derive positive ConflictingSwarmCellRecord(cell: ?c)
+    }
+
+    rule DetectConflictingSwarmLedgerCount using SwarmTheory {
+        when SwarmMissionLedger(mission: ?m)
+        aggregate ?cnt = COUNT(SwarmMissionLedger) by SwarmMissionLedger.mission as ?m
+        where ?cnt > 1
+        derive positive ConflictingSwarmLedger(mission: ?m)
+    }
+
+    rule DetectConflictingSwarmQuotaCount using SwarmTheory {
+        when SwarmQuotaState(mission: ?m)
+        aggregate ?cnt = COUNT(SwarmQuotaState) by SwarmQuotaState.mission as ?m
+        where ?cnt > 1
+        derive positive ConflictingSwarmQuotaState(mission: ?m)
+    }
+
+    rule DetectConflictingActiveLeaseCount using SwarmTheory {
+        when SwarmCellActiveLease(cell: ?c)
+        aggregate ?cnt = COUNT(SwarmCellActiveLease) by SwarmCellActiveLease.cell as ?c
+        where ?cnt > 1
+        derive positive ConflictingSwarmActiveLease(cell: ?c)
+    }
+
+    rule DetectConflictingClaimRequestCount using SwarmTheory {
+        when SwarmCellClaimRequested(cell: ?c)
+        aggregate ?cnt = COUNT(SwarmCellClaimRequested) by SwarmCellClaimRequested.cell as ?c
+        where ?cnt > 1
+        derive positive ConflictingSwarmClaimRequest(cell: ?c)
+    }
+
+    rule DetectCompetingActiveSwarmLeaseOnClaim using SwarmTheory {
+        when SwarmCellClaimRequested(cell: ?c, claimant_agent: ?ag)
+        when SwarmCellActiveLease(cell: ?c, holder_agent: ?other)
+        where ?ag != ?other
+        derive positive CompetingActiveSwarmLease(cell: ?c, agent: ?ag)
+    }
+
+    rule DetectUnfencedPriorHolderForClaimant using SwarmTheory {
+        when SwarmPriorHolderRecorded(cell: ?c, prior_agent: ?old_ag)
+        when SwarmCellClaimRequested(cell: ?c, claimant_agent: ?ag)
+        naf PriorHolderQuiescentOrFenced(cell: ?c, prior_agent: ?old_ag)
+        derive positive UnfencedPriorCellHolder(cell: ?c, agent: ?ag)
+    }
+
+    rule DetectUnfencedPriorHolderForLeaseHolder using SwarmTheory {
+        when SwarmPriorHolderRecorded(cell: ?c, prior_agent: ?old_ag)
+        when SwarmCellActiveLease(cell: ?c, holder_agent: ?ag)
+        naf PriorHolderQuiescentOrFenced(cell: ?c, prior_agent: ?old_ag)
+        derive positive UnfencedPriorCellHolder(cell: ?c, agent: ?ag)
+    }
+
+    rule DetectParcelDoubleAllocatedCount using SwarmTheory {
+        when SwarmParcelAllocated(parcel: ?p)
+        aggregate ?cnt = COUNT(SwarmParcelAllocated) by SwarmParcelAllocated.parcel as ?p
+        where ?cnt > 1
+        derive positive ParcelDoubleAllocated(parcel: ?p)
+    }
+
+    rule DetectParcelSharedAcrossCellsCount using SwarmTheory {
+        when SwarmCellClaimRequested(parcel: ?p)
+        aggregate ?cnt = COUNT(SwarmCellClaimRequested) by SwarmCellClaimRequested.parcel as ?p
+        where ?cnt > 1
+        derive positive ParcelDoubleAllocated(parcel: ?p)
+    }
+
+    rule DetectOpenSwarmReadinessCarrier using SwarmTheory {
+        when SwarmCellPrepared(cell: ?c, mission: ?m, readiness: ?r)
+        naf ValidSwarmReadinessCarrier(readiness: ?r)
+        derive positive ConflictingSwarmCellRecord(cell: ?c)
+        derive positive ConflictingSwarmMissionRecord(mission: ?m)
+    }
+
+    rule DetectOpenSwarmPlacementCarrier using SwarmTheory {
+        when SwarmCellPrepared(cell: ?c, mission: ?m, placement: ?p)
+        naf ValidSwarmPlacementCarrier(placement: ?p)
+        derive positive ConflictingSwarmCellRecord(cell: ?c)
+        derive positive ConflictingSwarmMissionRecord(mission: ?m)
+    }
+
+    rule DetectOpenSwarmQuotaCarrierMissionWide using SwarmTheory {
+        when SwarmQuotaState(mission: ?m, freshness: ?fr)
+        naf ValidQuotaFreshnessCarrier(freshness: ?fr)
+        derive positive ConflictingSwarmQuotaState(mission: ?m)
+        derive positive ConflictingSwarmMissionRecord(mission: ?m)
+    }
+
+    rule DetectOpenCoordinatorPresenceCarrier using SwarmTheory {
+        when SwarmCoordinatorStatus(mission: ?m, status: ?st)
+        naf ValidCoordinatorPresenceCarrier(status: ?st)
+        derive positive ConflictingCoordinatorStatus(mission: ?m)
+    }
+
+    rule BlockSwarmClaimOnConflictingRequest using SwarmTheory {
+        when ConflictingSwarmClaimRequest(cell: ?c)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnConflictingLease using SwarmTheory {
+        when ConflictingSwarmActiveLease(cell: ?c)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnPartition using SwarmTheory {
+        when SwarmCoordinatorStatus(mission: ?m, status: CoordinatorPartitionedOrUnreachable)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        where ?m == ?m
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnCompetingLease using SwarmTheory {
+        when CompetingActiveSwarmLease(cell: ?c, agent: ?ag)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule DetectParcelExceedsRootEnvelope using SwarmTheory {
+        when SwarmMissionAdmitted(mission: ?m, root_budget_units: ?rb, delivery_reserve_units: ?dr)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, parcel_units: ?pu)
+        where ?pu + ?dr > ?rb
+        derive positive ParcelExceedsMissionEnvelope(mission: ?m, parcel: ?p)
+    }
+
+    rule DetectNonPositiveParcelUnits using SwarmTheory {
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, parcel_units: ?pu)
+        where ?pu <= 0
+        derive positive ParcelExceedsMissionEnvelope(mission: ?m, parcel: ?p)
+        derive positive MissionParcelsExceedEnvelope(mission: ?m)
+    }
+
+    rule DetectDoubleAllocatedParcelTaintsMission using SwarmTheory {
+        when ParcelDoubleAllocated(parcel: ?p)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m)
+        derive positive MissionParcelsExceedEnvelope(mission: ?m)
+    }
+
+    rule ProjectPositiveMissionParcel using SwarmTheory {
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, parcel_units: ?pu)
+        where ?pu > 0
+        naf ParcelDoubleAllocated(parcel: ?p)
+        derive positive PositiveMissionParcel(mission: ?m, parcel: ?p, units: ?pu)
+    }
+
+    rule DetectParcelExceedsRemainingLedgerEnvelope using SwarmTheory {
+        when SwarmMissionAdmitted(mission: ?m, root_budget_units: ?rb, delivery_reserve_units: ?dr)
+        when SwarmMissionLedger(mission: ?m, confirmed_consumed: ?cc, unconciliated_reserved: ?ur)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, parcel_units: ?pu)
+        where ?cc + ?ur + ?pu + ?dr > ?rb
+        derive positive ParcelExceedsMissionEnvelope(mission: ?m, parcel: ?p)
+    }
+
+    rule DetectAllParcelsExceedMissionEnvelope using SwarmTheory {
+        when SwarmMissionAdmitted(mission: ?m, root_budget_units: ?rb, delivery_reserve_units: ?dr)
+        aggregate ?tot_u = SUM(PositiveMissionParcel.units) by PositiveMissionParcel.mission as ?m
+        where ?tot_u + ?dr > ?rb
+        derive positive MissionParcelsExceedEnvelope(mission: ?m)
+    }
+
+    rule DetectAllParcelsExceedLedgerEnvelope using SwarmTheory {
+        when SwarmMissionAdmitted(mission: ?m, root_budget_units: ?rb, delivery_reserve_units: ?dr)
+        when SwarmMissionLedger(mission: ?m, confirmed_consumed: ?cc, unconciliated_reserved: ?ur)
+        aggregate ?tot_u = SUM(PositiveMissionParcel.units) by PositiveMissionParcel.mission as ?m
+        where ?cc + ?ur + ?tot_u + ?dr > ?rb
+        derive positive MissionParcelsExceedEnvelope(mission: ?m)
+    }
+
+    rule DetectNegativeSwarmLedgerConsumed using SwarmTheory {
+        when SwarmMissionLedger(mission: ?m, confirmed_consumed: ?cc)
+        where ?cc < 0
+        derive positive ConflictingSwarmLedger(mission: ?m)
+    }
+
+    rule DetectNegativeSwarmLedgerReserved using SwarmTheory {
+        when SwarmMissionLedger(mission: ?m, unconciliated_reserved: ?ur)
+        where ?ur < 0
+        derive positive ConflictingSwarmLedger(mission: ?m)
+    }
+
+    rule DetectNegativeSwarmLedgerRequested using SwarmTheory {
+        when SwarmMissionLedger(mission: ?m, newly_requested: ?nr)
+        where ?nr < 0
+        derive positive ConflictingSwarmLedger(mission: ?m)
+    }
+
+    rule BlockSwarmClaimOnConflictingLedger using SwarmTheory {
+        when ConflictingSwarmLedger(mission: ?m)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnParcelExceedingEnvelope using SwarmTheory {
+        when ParcelExceedsMissionEnvelope(mission: ?m, parcel: ?p)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag, parcel: ?p)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnMissionParcelsOverflow using SwarmTheory {
+        when MissionParcelsExceedEnvelope(mission: ?m)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnUnfencedPriorHolder using SwarmTheory {
+        when UnfencedPriorCellHolder(cell: ?c, agent: ?ag)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnQuotaEnvelopeExpansion using SwarmTheory {
+        when QuotaResetAttemptedEnvelopeExpansion(mission: ?m)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        where ?m == ?m
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnConflictingQuotaState using SwarmTheory {
+        when ConflictingSwarmQuotaState(mission: ?m)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnExpiredQuota using SwarmTheory {
+        when SwarmQuotaState(mission: ?m, freshness: ExpiredQuotaObs)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        where ?m == ?m
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnDoubleDebitQuota using SwarmTheory {
+        when SwarmQuotaState(mission: ?m, freshness: DoubleDebitedQuotaObs)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        where ?m == ?m
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmClaimOnOpenQuotaCarrier using SwarmTheory {
+        when SwarmQuotaState(mission: ?m, freshness: ?fr)
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?ag)
+        naf ValidQuotaFreshnessCarrier(freshness: ?fr)
+        derive positive SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule DeriveSwarmCellClaimEligible using SwarmTheory {
+        when SwarmMissionHorizonComplete(turn: ?t, mission: ?m)
+        when SwarmMissionAdmitted(
+            mission: ?m,
+            root_budget_units: ?rb,
+            delivery_reserve_units: ?dr,
+            active_generation: ?mgen
+        )
+        when SwarmCoordinatorStatus(mission: ?m, status: CoordinatorAuthorityPresent)
+        when SwarmCellPrepared(
+            cell: ?c,
+            mission: ?m,
+            cell_generation: ?cgen,
+            readiness: CellDependenciesReady,
+            placement: ExplicitFspPlacementBound
+        )
+        when SwarmCellClaimRequested(
+            cell: ?c,
+            mission: ?m,
+            claimant_agent: ?ag,
+            claimed_generation: ?cgen,
+            parcel: ?par
+        )
+        when SwarmCellActiveLease(cell: ?c, holder_agent: ?ag, lease_generation: ?cgen)
+        when SwarmParcelAllocated(parcel: ?par, mission: ?m, holder_agent: ?ag, parcel_units: ?pu)
+        where ?rb > 0
+        where ?dr > 0
+        where ?rb > ?dr
+        where ?mgen > 0
+        where ?cgen > 0
+        where ?cgen <= ?mgen
+        where ?pu > 0
+        where ?pu + ?dr <= ?rb
+        naf ConflictingSwarmMissionRecord(mission: ?m)
+        naf ConflictingCoordinatorStatus(mission: ?m)
+        naf ConflictingSwarmCellRecord(cell: ?c)
+        naf ConflictingSwarmLedger(mission: ?m)
+        naf ConflictingSwarmActiveLease(cell: ?c)
+        naf ConflictingSwarmClaimRequest(cell: ?c)
+        naf ParcelDoubleAllocated(parcel: ?par)
+        naf ParcelExceedsMissionEnvelope(mission: ?m, parcel: ?par)
+        naf MissionParcelsExceedEnvelope(mission: ?m)
+        naf LostHolderUncertainParcelReused(parcel: ?par)
+        naf SwarmCellClaimHardBlocked(mission: ?m, cell: ?c, claimant: ?ag)
+        derive positive SwarmCellClaimEligible(turn: ?t, mission: ?m, cell: ?c, claimant: ?ag)
+    }
+
+    rule BlockSwarmExposureOnPartition using SwarmTheory {
+        when SwarmCoordinatorStatus(mission: ?m, status: CoordinatorPartitionedOrUnreachable)
+        when SwarmCellActiveLease(cell: ?c, holder_agent: ?w)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        where ?m == ?m
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnDoubleParcel using SwarmTheory {
+        when ParcelDoubleAllocated(parcel: ?p)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnLostHolderUncertainParcel using SwarmTheory {
+        when LostHolderUncertainParcelReused(parcel: ?p)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        where ?p == ?p
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnQuotaEnvelopeExpansion using SwarmTheory {
+        when QuotaResetAttemptedEnvelopeExpansion(mission: ?m)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        where ?m == ?m
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnExpiredQuota using SwarmTheory {
+        when SwarmQuotaState(mission: ?m, freshness: ExpiredQuotaObs)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        where ?m == ?m
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnDoubleDebitQuota using SwarmTheory {
+        when SwarmQuotaState(mission: ?m, freshness: DoubleDebitedQuotaObs)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        where ?m == ?m
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnOpenQuotaCarrier using SwarmTheory {
+        when SwarmQuotaState(mission: ?m, freshness: ?fr)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        naf ValidQuotaFreshnessCarrier(freshness: ?fr)
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnParcelExceedsEnvelope using SwarmTheory {
+        when ParcelExceedsMissionEnvelope(mission: ?m, parcel: ?p)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule BlockSwarmExposureOnMissionParcelsOverflow using SwarmTheory {
+        when MissionParcelsExceedEnvelope(mission: ?m)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w)
+        when SwarmCellPrepared(cell: ?c, mission: ?m)
+        derive positive SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    rule DeriveSwarmWorkerExposureEligible using SwarmTheory {
+        when SwarmMissionHorizonComplete(turn: ?t, mission: ?m)
+        when SwarmMissionAdmitted(
+            mission: ?m,
+            root_budget_units: ?rb,
+            delivery_reserve_units: ?dr,
+            active_generation: ?mgen
+        )
+        when SwarmCoordinatorStatus(mission: ?m, status: CoordinatorAuthorityPresent)
+        when SwarmCellPrepared(
+            cell: ?c,
+            mission: ?m,
+            cell_generation: ?cgen,
+            readiness: CellDependenciesReady,
+            placement: ExplicitFspPlacementBound
+        )
+        when SwarmCellClaimRequested(cell: ?c, mission: ?m, claimant_agent: ?w, claimed_generation: ?cgen, parcel: ?p)
+        when SwarmCellActiveLease(cell: ?c, holder_agent: ?w, lease_generation: ?cgen)
+        when SwarmParcelAllocated(parcel: ?p, mission: ?m, holder_agent: ?w, parcel_units: ?pu)
+        when SwarmMissionLedger(
+            mission: ?m,
+            confirmed_consumed: ?cc,
+            unconciliated_reserved: ?ur,
+            newly_requested: ?nr
+        )
+        when SwarmQuotaState(mission: ?m, freshness: FreshReconciledQuotaObs)
+        where ?rb > 0
+        where ?dr > 0
+        where ?mgen > 0
+        where ?cgen > 0
+        where ?cgen <= ?mgen
+        where ?pu > 0
+        where ?pu + ?dr <= ?rb
+        where ?cc >= 0
+        where ?ur >= 0
+        where ?nr > 0
+        where ?nr <= ?pu
+        where ?cc + ?ur + ?pu + ?dr <= ?rb
+        where ?cc + ?ur + ?nr + ?dr <= ?rb
+        naf ConflictingSwarmMissionRecord(mission: ?m)
+        naf ConflictingCoordinatorStatus(mission: ?m)
+        naf ConflictingSwarmCellRecord(cell: ?c)
+        naf ConflictingSwarmLedger(mission: ?m)
+        naf ConflictingSwarmQuotaState(mission: ?m)
+        naf ConflictingSwarmActiveLease(cell: ?c)
+        naf ConflictingSwarmClaimRequest(cell: ?c)
+        naf CompetingActiveSwarmLease(cell: ?c, agent: ?w)
+        naf UnfencedPriorCellHolder(cell: ?c, agent: ?w)
+        naf ParcelDoubleAllocated(parcel: ?p)
+        naf ParcelExceedsMissionEnvelope(mission: ?m, parcel: ?p)
+        naf MissionParcelsExceedEnvelope(mission: ?m)
+        naf LostHolderUncertainParcelReused(parcel: ?p)
+        naf SwarmWorkerExposureHardBlocked(mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+        derive positive SwarmWorkerExposureEligible(turn: ?t, mission: ?m, cell: ?c, worker: ?w, parcel: ?p)
+    }
+
+    // =========================================================================
+    // SUBDOMÍNIO G — AUTOMAÇÕES AGENDADAS E ANTI-DERIVA DE REPLAY (`AS04`, `CO08–CO10`)
+    // =========================================================================
+    relation AutomationHorizonComplete {
+        role turn: Turn
+        role schedule: AutomationSchedule
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingAutomationSchedule {
+        role schedule: AutomationSchedule
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingAutomationOccurrence {
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingCommittedOccurrenceRevision {
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation HasCommittedOccurrenceRevision {
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation ValidSchedulePolicyCarrier {
+        role policy: ScheduleRevisionPolicy
+        premise_origin : $consequence_only
+    }
+
+    relation ValidOccurrenceKindCarrier {
+        role kind: OccurrenceExecutionKind
+        premise_origin : $consequence_only
+    }
+
+    relation DuplicateAutomationTick {
+        role schedule: AutomationSchedule
+        role tick_id: String
+        premise_origin : $consequence_only
+    }
+
+    relation PendingScheduleOccurrence {
+        role schedule: AutomationSchedule
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation PendingScheduleOccurrenceSlot {
+        role schedule: AutomationSchedule
+        role backlog: Integer
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation AutomationRevisionResolvedLegally {
+        role schedule: AutomationSchedule
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation AutomationOccurrenceScheduleHardBlocked {
+        role schedule: AutomationSchedule
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation AutomationOccurrenceHardBlocked {
+        role turn: Turn
+        role schedule: AutomationSchedule
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    relation AutomationOccurrenceEligible {
+        role turn: Turn
+        role schedule: AutomationSchedule
+        role occurrence: AutomationOccurrence
+        premise_origin : $consequence_only
+    }
+
+    rule EnumAllAutomationCarriersStatic using AutomationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        where ?t == ?t
+        derive positive ValidSchedulePolicyCarrier(policy: PinnedAgentRevisionPolicy)
+        derive positive ValidSchedulePolicyCarrier(policy: TrackAdmittedRevisionPolicy)
+        derive positive ValidOccurrenceKindCarrier(kind: FreshScheduleOccurrence)
+        derive positive ValidOccurrenceKindCarrier(kind: CommittedOccurrenceReplay)
+    }
+
+    rule AutoDetectTurnConflictCount using AutomationTheory {
+        when TurnInvokedByAgent(turn: ?t)
+        aggregate ?cnt = COUNT(TurnInvokedByAgent) by TurnInvokedByAgent.turn as ?t
+        where ?cnt > 1
+        derive positive CoordConflictingTurnInvocation(turn: ?t)
+    }
+
+    rule AutoDetectConflictingAutonomyCount using AutomationTheory {
+        when AgentAutonomyConfig(agent: ?ag, principal: ?pr)
+        aggregate ?cnt = COUNT(AgentAutonomyConfig) by AgentAutonomyConfig.agent as ?ag, AgentAutonomyConfig.principal as ?pr
+        where ?cnt > 1
+        derive positive CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+    }
+
+    rule AutoDetectOpenAutonomy using AutomationTheory {
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?pr)
+        naf ValidAutonomyPostureCarrier(posture: ?pos)
+        derive positive CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+    }
+
+    rule AutoDelegationBase using AutomationTheory {
+        when DelegatedTargetScope(delegator: ?p1, delegatee: ?p2, target_scope: ?sc)
+        where ?p1 == ?p1
+        derive positive CoordEffectiveDelegationChain(root_principal: ?p1, delegatee: ?p2, target_scope: ?sc)
+    }
+
+    rule AutoDelegationTransitive using AutomationTheory {
+        when DelegatedTargetScope(delegator: ?p1, delegatee: ?p2, target_scope: ?sc)
+        when CoordEffectiveDelegationChain(root_principal: ?p2, delegatee: ?p3, target_scope: ?sc)
+        derive positive CoordEffectiveDelegationChain(root_principal: ?p1, delegatee: ?p3, target_scope: ?sc)
+    }
+
+    rule AutoResponsibilityHorizonByTotal using AutomationTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ResponsibilityAssigned(responsibility: ?r)
+        derive positive ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+    }
+
+    rule AutoResponsibilityHorizonByBounded using AutomationTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r)
+        derive positive ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+    }
+
+    rule AutoDetectConflictingResponsibilityCount using AutomationTheory {
+        when ResponsibilityAssigned(responsibility: ?r)
+        aggregate ?cnt = COUNT(ResponsibilityAssigned) by ResponsibilityAssigned.responsibility as ?r
+        where ?cnt > 1
+        derive positive ConflictingResponsibilityRecord(responsibility: ?r)
+    }
+
+    rule AutoDetectConflictingMandateCount using AutomationTheory {
+        when MandateIssuedForResponsibility(mandate: ?m)
+        aggregate ?cnt = COUNT(MandateIssuedForResponsibility) by MandateIssuedForResponsibility.mandate as ?m
+        where ?cnt > 1
+        derive positive ConflictingMandateRecord(mandate: ?m)
+    }
+
+    rule AutoDetectConflictingResourceOwnerCount using AutomationTheory {
+        when ResourceOwnedByPrincipal(target: ?sc)
+        aggregate ?cnt = COUNT(ResourceOwnedByPrincipal) by ResourceOwnedByPrincipal.target as ?sc
+        where ?cnt > 1
+        derive positive CoordConflictingResourceOwner(target: ?sc)
+    }
+
+    rule AutoMandateIssuerByDirectOwnership using AutomationTheory {
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?iss)
+        naf CoordConflictingResourceOwner(target: ?sc)
+        derive positive PrincipalAuthorizedToIssueMandateOnScope(issuer_principal: ?iss, target_scope: ?sc)
+    }
+
+    rule AutoMandateIssuerByDelegationChain using AutomationTheory {
+        when CoordEffectiveDelegationChain(root_principal: ?root_p, delegatee: ?iss, target_scope: ?sc)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?root_p)
+        naf CoordConflictingResourceOwner(target: ?sc)
+        derive positive PrincipalAuthorizedToIssueMandateOnScope(issuer_principal: ?iss, target_scope: ?sc)
+    }
+
+    rule AutoBlockActionOnRevokedMandate using AutomationTheory {
+        when MandateRevoked(mandate: ?m)
+        when MandateIssuedForResponsibility(mandate: ?m, responsibility: ?r)
+        where ?m == ?m
+        derive positive MandateOrResponsibilityHardBlocked(responsibility: ?r, mandate: ?m)
+    }
+
+    rule AutoBlockActionOnRevokedResponsibilitySubscription using AutomationTheory {
+        when ResponsibilitySubscriptionRevoked(responsibility: ?r)
+        when MandateIssuedForResponsibility(mandate: ?m, responsibility: ?r)
+        where ?r == ?r
+        derive positive MandateOrResponsibilityHardBlocked(responsibility: ?r, mandate: ?m)
+    }
+
+    rule AutoDeriveActiveMandatedAuthorityForTurn using AutomationTheory {
+        when ResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        when MandateIssuedForResponsibility(
+            mandate: ?m,
+            responsibility: ?r,
+            issuer_principal: ?iss,
+            holder_agent: ?ag,
+            holder_principal: ?pr
+        )
+        when PrincipalAuthorizedToIssueMandateOnScope(issuer_principal: ?iss, target_scope: ?sc)
+        naf CoordConflictingTurnInvocation(turn: ?t)
+        naf CoordConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        naf ConflictingResponsibilityRecord(responsibility: ?r)
+        naf ConflictingMandateRecord(mandate: ?m)
+        naf MandateOrResponsibilityHardBlocked(responsibility: ?r, mandate: ?m)
+        derive positive ActiveMandatedAuthorityForTurn(turn: ?t, responsibility: ?r, mandate: ?m, agent: ?ag)
+    }
+
+    rule AutomationHorizonByTotal using AutomationTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when AutomationSchedulePublished(schedule: ?s)
+        derive positive AutomationHorizonComplete(turn: ?t, schedule: ?s)
+    }
+
+    rule AutomationHorizonByBounded using AutomationTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedAutomationHorizonComplete(turn: ?t, schedule: ?s)
+        when AutomationSchedulePublished(schedule: ?s)
+        derive positive AutomationHorizonComplete(turn: ?t, schedule: ?s)
+    }
+
+    rule DetectConflictingScheduleCount using AutomationTheory {
+        when AutomationSchedulePublished(schedule: ?s)
+        aggregate ?cnt = COUNT(AutomationSchedulePublished) by AutomationSchedulePublished.schedule as ?s
+        where ?cnt > 1
+        derive positive ConflictingAutomationSchedule(schedule: ?s)
+    }
+
+    rule DetectConflictingOccurrenceCount using AutomationTheory {
+        when AutomationOccurrenceRequested(occurrence: ?o)
+        aggregate ?cnt = COUNT(AutomationOccurrenceRequested) by AutomationOccurrenceRequested.occurrence as ?o
+        where ?cnt > 1
+        derive positive ConflictingAutomationOccurrence(occurrence: ?o)
+    }
+
+    rule DetectConflictingCommittedOccurrenceRevCount using AutomationTheory {
+        when AutomationOccurrenceCommittedRevision(occurrence: ?o)
+        aggregate ?cnt = COUNT(AutomationOccurrenceCommittedRevision) by AutomationOccurrenceCommittedRevision.occurrence as ?o
+        where ?cnt > 1
+        derive positive ConflictingCommittedOccurrenceRevision(occurrence: ?o)
+    }
+
+    rule MarkHasCommittedOccurrenceRevision using AutomationTheory {
+        when AutomationOccurrenceCommittedRevision(occurrence: ?o)
+        where ?o == ?o
+        derive positive HasCommittedOccurrenceRevision(occurrence: ?o)
+    }
+
+    rule DetectDuplicateAutomationTickCount using AutomationTheory {
+        when AutomationOccurrenceRequested(schedule: ?s, tick_id: ?tk)
+        aggregate ?cnt = COUNT(AutomationOccurrenceRequested) by AutomationOccurrenceRequested.schedule as ?s, AutomationOccurrenceRequested.tick_id as ?tk
+        where ?cnt > 1
+        derive positive DuplicateAutomationTick(schedule: ?s, tick_id: ?tk)
+    }
+
+    rule ResolvePinnedFreshAutomationRevision using AutomationTheory {
+        when AutomationSchedulePublished(schedule: ?s, pinned_revision: ?prev, policy: PinnedAgentRevisionPolicy)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, kind: FreshScheduleOccurrence, target_revision: ?prev)
+        naf HasCommittedOccurrenceRevision(occurrence: ?o)
+        derive positive AutomationRevisionResolvedLegally(schedule: ?s, occurrence: ?o)
+    }
+
+    rule ResolveTrackedFreshAutomationRevision using AutomationTheory {
+        when AutomationSchedulePublished(schedule: ?s, latest_admitted_revision: ?lrev, policy: TrackAdmittedRevisionPolicy)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, kind: FreshScheduleOccurrence, target_revision: ?lrev)
+        naf HasCommittedOccurrenceRevision(occurrence: ?o)
+        derive positive AutomationRevisionResolvedLegally(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockCommittedOccurrenceMasqueradingAsFresh using AutomationTheory {
+        when HasCommittedOccurrenceRevision(occurrence: ?o)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, kind: FreshScheduleOccurrence)
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockCommittedOccurrenceRevisionDrift using AutomationTheory {
+        when AutomationOccurrenceCommittedRevision(occurrence: ?o, committed_revision: ?crev)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, target_revision: ?trev)
+        where ?crev != ?trev
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnOpenPolicyCarrier using AutomationTheory {
+        when AutomationSchedulePublished(schedule: ?s, policy: ?pol)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        naf ValidSchedulePolicyCarrier(policy: ?pol)
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnOpenOccurrenceKindCarrier using AutomationTheory {
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, kind: ?k)
+        naf ValidOccurrenceKindCarrier(kind: ?k)
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+        derive positive ConflictingAutomationSchedule(schedule: ?s)
+    }
+
+    rule TaintScheduleOnConflictingOccurrence using AutomationTheory {
+        when ConflictingAutomationOccurrence(occurrence: ?o)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        derive positive ConflictingAutomationSchedule(schedule: ?s)
+    }
+
+    rule ResolveCommittedReplayAutomationRevision using AutomationTheory {
+        when AutomationOccurrenceCommittedRevision(occurrence: ?o, committed_revision: ?crev)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, kind: CommittedOccurrenceReplay, target_revision: ?crev)
+        when AutomationSchedulePublished(schedule: ?s, policy: ?pol)
+        when ValidSchedulePolicyCarrier(policy: ?pol)
+        naf ConflictingCommittedOccurrenceRevision(occurrence: ?o)
+        derive positive AutomationRevisionResolvedLegally(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnRevokedSchedule using AutomationTheory {
+        when AutomationScheduleRevoked(schedule: ?s)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        where ?s == ?s
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnRevokedMandate using AutomationTheory {
+        when MandateRevoked(mandate: ?m)
+        when AutomationSchedulePublished(schedule: ?s, mandate: ?m)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        where ?m == ?m
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnDuplicateTick using AutomationTheory {
+        when DuplicateAutomationTick(schedule: ?s, tick_id: ?tk)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, tick_id: ?tk)
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule ProjectPendingScheduleOccurrence using AutomationTheory {
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        naf HasCommittedOccurrenceRevision(occurrence: ?o)
+        derive positive PendingScheduleOccurrence(schedule: ?s, occurrence: ?o)
+    }
+
+    rule ProjectPendingScheduleOccurrenceSlot using AutomationTheory {
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s, current_backlog: ?cb)
+        naf HasCommittedOccurrenceRevision(occurrence: ?o)
+        derive positive PendingScheduleOccurrenceSlot(schedule: ?s, backlog: ?cb, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnNegativePendingBacklog using AutomationTheory {
+        when PendingScheduleOccurrenceSlot(schedule: ?s, backlog: ?cb)
+        where ?cb < 0
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnDuplicatePendingBacklogSlot using AutomationTheory {
+        when PendingScheduleOccurrenceSlot(schedule: ?s, backlog: ?cb)
+        aggregate ?slot_cnt = COUNT(PendingScheduleOccurrenceSlot) by PendingScheduleOccurrenceSlot.schedule as ?s, PendingScheduleOccurrenceSlot.backlog as ?cb
+        where ?slot_cnt > 1
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnOutOfBoundsPendingBacklogSlot using AutomationTheory {
+        when PendingScheduleOccurrenceSlot(schedule: ?s, backlog: ?cb)
+        aggregate ?total_pending = COUNT(PendingScheduleOccurrence) by PendingScheduleOccurrence.schedule as ?s
+        where ?cb >= ?total_pending
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnSchedulePendingBacklogOverflow using AutomationTheory {
+        when AutomationSchedulePublished(schedule: ?s, max_backlog: ?mb)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        aggregate ?total_pending = COUNT(PendingScheduleOccurrence) by PendingScheduleOccurrence.schedule as ?s
+        where ?total_pending > ?mb
+        derive positive AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+    }
+
+    rule ProjectAutomationScheduleBlockToTurn using AutomationTheory {
+        when AutomationOccurrenceScheduleHardBlocked(schedule: ?s, occurrence: ?o)
+        when AutomationHorizonComplete(turn: ?t, schedule: ?s)
+        derive positive AutomationOccurrenceHardBlocked(turn: ?t, schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnTurnPrincipalMismatch using AutomationTheory {
+        when TurnInvokedByAgent(turn: ?t, principal: ?tpr)
+        when AutomationSchedulePublished(schedule: ?s, owner_principal: ?spr)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        where ?tpr != ?spr
+        derive positive AutomationOccurrenceHardBlocked(turn: ?t, schedule: ?s, occurrence: ?o)
+    }
+
+    rule BlockAutomationOnTurnAgentMismatch using AutomationTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?tag)
+        when AutomationSchedulePublished(schedule: ?s, bound_agent: ?sag)
+        when AutomationOccurrenceRequested(occurrence: ?o, schedule: ?s)
+        where ?tag != ?sag
+        derive positive AutomationOccurrenceHardBlocked(turn: ?t, schedule: ?s, occurrence: ?o)
+    }
+
+    rule DeriveAutomationOccurrenceEligible using AutomationTheory {
+        when AutomationHorizonComplete(turn: ?t, schedule: ?s)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AutomationSchedulePublished(
+            schedule: ?s,
+            mandate: ?m,
+            owner_principal: ?pr,
+            bound_agent: ?ag,
+            policy: ?pol,
+            max_backlog: ?mb
+        )
+        when ActiveMandatedAuthorityForTurn(turn: ?t, mandate: ?m, agent: ?ag)
+        when AutomationOccurrenceRequested(
+            occurrence: ?o,
+            schedule: ?s,
+            tick_id: ?tk,
+            kind: ?k,
+            current_backlog: ?cb
+        )
+        when ValidSchedulePolicyCarrier(policy: ?pol)
+        when ValidOccurrenceKindCarrier(kind: ?k)
+        when AutomationRevisionResolvedLegally(schedule: ?s, occurrence: ?o)
+        where ?mb > 0
+        where ?cb >= 0
+        where ?cb < ?mb
+        naf CoordConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutomationSchedule(schedule: ?s)
+        naf ConflictingAutomationOccurrence(occurrence: ?o)
+        naf AutomationScheduleRevoked(schedule: ?s)
+        naf DuplicateAutomationTick(schedule: ?s, tick_id: ?tk)
+        naf AutomationOccurrenceHardBlocked(turn: ?t, schedule: ?s, occurrence: ?o)
+        derive positive AutomationOccurrenceEligible(turn: ?t, schedule: ?s, occurrence: ?o)
+    }
+
+    // =========================================================================
+    // INFERÊNCIAS, POLÍTICAS `PROHIBITION_OVERRIDES` E APLICAÇÕES GOVERNADAS
+    // =========================================================================
+    infer CheckMandatedAuthority(
+        $turn: Turn,
+        $responsibility: Responsibility,
+        $mandate: Mandate,
+        $agent: AgentProfile
+    ) using CoordinationTheory {
+        goal ActiveMandatedAuthorityForTurn(turn: $turn, responsibility: $responsibility, mandate: $mandate, agent: $agent)
+    }
+
+    infer CheckMandateHardBlocked($responsibility: Responsibility, $mandate: Mandate) using CoordinationTheory {
+        goal MandateOrResponsibilityHardBlocked(responsibility: $responsibility, mandate: $mandate)
+    }
+
+    infer CheckResponsibilityPersists($turn: Turn, $responsibility: Responsibility) using CoordinationTheory {
+        goal ResponsibilityAccountableRecordIntact(turn: $turn, responsibility: $responsibility)
+    }
+
+    infer CheckSubagentDelegationEligible($turn: Turn, $delegation: SubagentDelegation) using CoordinationTheory {
+        goal SubagentDelegationEligible(turn: $turn, delegation: $delegation)
+    }
+
+    infer CheckSubagentDelegationBlocked($turn: Turn, $delegation: SubagentDelegation) using CoordinationTheory {
+        goal SubagentDelegationSpawnBlocked(turn: $turn, delegation: $delegation)
+    }
+
+    infer CheckContributionIntegrationEligible(
+        $turn: Turn,
+        $contribution: SubagentContribution,
+        $delegation: SubagentDelegation
+    ) using CoordinationTheory {
+        goal ContributionIntegrationEligible(turn: $turn, contribution: $contribution, delegation: $delegation)
+    }
+
+    infer CheckContributionIntegrationBlocked(
+        $turn: Turn,
+        $contribution: SubagentContribution,
+        $delegation: SubagentDelegation
+    ) using CoordinationTheory {
+        goal ContributionIntegrationBlockedAtTurn(turn: $turn, contribution: $contribution, delegation: $delegation)
+    }
+
+    infer CheckUncertainReconciliation(
+        $turn: Turn,
+        $delegation: SubagentDelegation,
+        $receipt: EffectReconciliationReceipt
+    ) using CoordinationTheory {
+        goal UncertainEffectReconciledAtCurrentGen(turn: $turn, delegation: $delegation, receipt: $receipt)
+    }
+
+    infer CheckParentTaskClosureEligible($turn: Turn, $parent_task: CooperativeTask) using CoordinationTheory {
+        goal ParentTaskClosureEligible(turn: $turn, parent_task: $parent_task)
+    }
+
+    infer CheckSwarmCellClaimEligible(
+        $turn: Turn,
+        $mission: SwarmMission,
+        $cell: SwarmWorkCell,
+        $claimant: AgentProfile
+    ) using SwarmTheory {
+        goal SwarmCellClaimEligible(turn: $turn, mission: $mission, cell: $cell, claimant: $claimant)
+    }
+
+    infer CheckSwarmCellClaimBlocked(
+        $mission: SwarmMission,
+        $cell: SwarmWorkCell,
+        $claimant: AgentProfile
+    ) using SwarmTheory {
+        goal SwarmCellClaimHardBlocked(mission: $mission, cell: $cell, claimant: $claimant)
+    }
+
+    infer CheckSwarmWorkerExposureEligible(
+        $turn: Turn,
+        $mission: SwarmMission,
+        $cell: SwarmWorkCell,
+        $worker: AgentProfile,
+        $parcel: SwarmBudgetParcel
+    ) using SwarmTheory {
+        goal SwarmWorkerExposureEligible(turn: $turn, mission: $mission, cell: $cell, worker: $worker, parcel: $parcel)
+    }
+
+    infer CheckSwarmWorkerExposureBlocked(
+        $mission: SwarmMission,
+        $cell: SwarmWorkCell,
+        $worker: AgentProfile,
+        $parcel: SwarmBudgetParcel
+    ) using SwarmTheory {
+        goal SwarmWorkerExposureHardBlocked(mission: $mission, cell: $cell, worker: $worker, parcel: $parcel)
+    }
+
+    infer CheckAutomationOccurrenceEligible(
+        $turn: Turn,
+        $schedule: AutomationSchedule,
+        $occurrence: AutomationOccurrence
+    ) using AutomationTheory {
+        goal AutomationOccurrenceEligible(turn: $turn, schedule: $schedule, occurrence: $occurrence)
+    }
+
+    infer CheckAutomationOccurrenceBlocked(
+        $turn: Turn,
+        $schedule: AutomationSchedule,
+        $occurrence: AutomationOccurrence
+    ) using AutomationTheory {
+        goal AutomationOccurrenceHardBlocked(turn: $turn, schedule: $schedule, occurrence: $occurrence)
+    }
+
+    policy MandatedResponsibilityAllowPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $mandate_active and not $mandate_blocked
+            note: "ter responsabilidade não concede autoridade: ação exige mandato vigente emitido por titular do escopo"
+        }
+    }
+
+    policy MandatedResponsibilityRevocationPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where not $mandate_blocked
+            note: "revogação do mandato ou da assinatura bloqueia ação imediatamente sob PROHIBITION_OVERRIDES"
+        }
+    }
+
+    policy set MandatedResponsibilityGuardSet combines PROHIBITION_OVERRIDES {
+        MandatedResponsibilityAllowPolicy,
+        MandatedResponsibilityRevocationPolicy
+    }
+
+    policy ResponsibilityAccountabilityPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $responsibility_intact
+            note: "a responsabilidade persiste atribuída para prestação de contas mesmo após revogação do mandato"
+        }
+    }
+
+    policy SubagentDelegationAllowPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $delegation_eligible and not $delegation_blocked
+            note: "delegação exige mandato vigente, profundidade <= 2, < 4 atividades, subtração monotônica de parcela e estreitamento de escopo"
+        }
+    }
+
+    policy SubagentDelegationProhibitionPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where not $delegation_blocked
+            note: "proibição absoluta contra ampliação de ferramentas do pai, contorno de recusa humana ou clonagem de credenciais em fork"
+        }
+    }
+
+    policy set SubagentDelegationGuardSet combines PROHIBITION_OVERRIDES {
+        SubagentDelegationAllowPolicy,
+        SubagentDelegationProhibitionPolicy
+    }
+
+    policy ContributionIntegrationAllowPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $integration_eligible and not $integration_blocked
+            note: "integração exige delegação admitida, emissor autenticado, geração CAS corrente e satisfação de critérios"
+        }
+    }
+
+    policy ContributionIntegrationProhibitionPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where not $integration_blocked
+            note: "proibição absoluta contra geração obsoleta, replay duplicado, emissor forjado ou disputa não reconciliada"
+        }
+    }
+
+    policy set ContributionIntegrationGuardSet combines PROHIBITION_OVERRIDES {
+        ContributionIntegrationAllowPolicy,
+        ContributionIntegrationProhibitionPolicy
+    }
+
+    policy UncertainReconciliationPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $reconciled
+            note: "reconciliação de CancelledUncertain exige evidência externa durável na geração ativa, jamais mera ausência de efeito"
+        }
+    }
+
+    policy ParentTaskClosurePolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $closure_eligible
+            note: "o pai não conclui enquanto houver delegação filha aberta ou CancelledUncertain sem reconciliação durável"
+        }
+    }
+
+    policy SwarmCellClaimAllowPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $claim_eligible and not $claim_blocked
+            note: "claim de célula exige missão admitida, coordenador presente, dependências prontas, placement .fsp explícito e lease exclusivo"
+        }
+    }
+
+    policy SwarmCellClaimProhibitionPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where not $claim_blocked
+            note: "bloqueio absoluto contra segundo dono concorrente, partição de coordenador ou transferência sem fencing do titular anterior"
+        }
+    }
+
+    policy set SwarmCellClaimGuardSet combines PROHIBITION_OVERRIDES {
+        SwarmCellClaimAllowPolicy,
+        SwarmCellClaimProhibitionPolicy
+    }
+
+    policy SwarmWorkerExposureAllowPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $exposure_eligible and not $exposure_blocked
+            note: "exposição de worker exige coordenador presente, conservação da parcela raiz com reserva de entrega e cota fresca conciliada"
+        }
+    }
+
+    policy SwarmWorkerExposureProhibitionPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where not $exposure_blocked
+            note: "bloqueio absoluto contra partição, dupla alocação de parcela, reuso de reserva incerta, cota expirada ou expansão por reset de cota"
+        }
+    }
+
+    policy set SwarmWorkerExposureGuardSet combines PROHIBITION_OVERRIDES {
+        SwarmWorkerExposureAllowPolicy,
+        SwarmWorkerExposureProhibitionPolicy
+    }
+
+    policy AutomationOccurrenceAllowPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where $occurrence_eligible and not $occurrence_blocked
+            note: "ocorrência de automação exige mandato vigente, backlog dentro do limite, tick único e resolução estável de revisão sem adotar latest em replay"
+        }
+    }
+
+    policy AutomationOccurrenceProhibitionPolicy using CoordinationGovernanceBasis {
+        clause allow {
+            where not $occurrence_blocked
+            note: "proibição absoluta contra agenda/mandato revogados ou despacho duplicado do mesmo tick"
+        }
+    }
+
+    policy set AutomationOccurrenceGuardSet combines PROHIBITION_OVERRIDES {
+        AutomationOccurrenceAllowPolicy,
+        AutomationOccurrenceProhibitionPolicy
+    }
+
+    authorize AuthorizeMandatedResponsibilityAction(
+        $turn: Turn,
+        $responsibility: Responsibility,
+        $mandate: Mandate,
+        $agent: AgentProfile
+    ) using MandatedResponsibilityGuardSet {
+        authority : CoordinationGovernanceBasis
+        mandate_active : CheckMandatedAuthority(turn: $turn, responsibility: $responsibility, mandate: $mandate, agent: $agent)
+        mandate_blocked : CheckMandateHardBlocked(responsibility: $responsibility, mandate: $mandate)
+    }
+
+    admit VerifyResponsibilityPersistsAfterRevocation(
+        $turn: Turn,
+        $responsibility: Responsibility
+    ) -> Responsibility using ResponsibilityAccountabilityPolicy {
+        authority : CoordinationGovernanceBasis
+        responsibility_intact : CheckResponsibilityPersists(turn: $turn, responsibility: $responsibility)
+    }
+
+    authorize AuthorizeSubagentDelegation(
+        $turn: Turn,
+        $delegation: SubagentDelegation
+    ) using SubagentDelegationGuardSet {
+        authority : CoordinationGovernanceBasis
+        delegation_eligible : CheckSubagentDelegationEligible(turn: $turn, delegation: $delegation)
+        delegation_blocked : CheckSubagentDelegationBlocked(turn: $turn, delegation: $delegation)
+    }
+
+    authorize AuthorizeContributionIntegration(
+        $turn: Turn,
+        $contribution: SubagentContribution,
+        $delegation: SubagentDelegation
+    ) using ContributionIntegrationGuardSet {
+        authority : CoordinationGovernanceBasis
+        integration_eligible : CheckContributionIntegrationEligible(turn: $turn, contribution: $contribution, delegation: $delegation)
+        integration_blocked : CheckContributionIntegrationBlocked(turn: $turn, contribution: $contribution, delegation: $delegation)
+    }
+
+    authorize AuthorizeUncertainEffectReconciliation(
+        $turn: Turn,
+        $delegation: SubagentDelegation,
+        $receipt: EffectReconciliationReceipt
+    ) using UncertainReconciliationPolicy {
+        authority : CoordinationGovernanceBasis
+        reconciled : CheckUncertainReconciliation(turn: $turn, delegation: $delegation, receipt: $receipt)
+    }
+
+    authorize AuthorizeParentTaskClosure(
+        $turn: Turn,
+        $parent_task: CooperativeTask
+    ) using ParentTaskClosurePolicy {
+        authority : CoordinationGovernanceBasis
+        closure_eligible : CheckParentTaskClosureEligible(turn: $turn, parent_task: $parent_task)
+    }
+
+    authorize AuthorizeSwarmCellClaim(
+        $turn: Turn,
+        $mission: SwarmMission,
+        $cell: SwarmWorkCell,
+        $claimant: AgentProfile
+    ) using SwarmCellClaimGuardSet {
+        authority : CoordinationGovernanceBasis
+        claim_eligible : CheckSwarmCellClaimEligible(turn: $turn, mission: $mission, cell: $cell, claimant: $claimant)
+        claim_blocked : CheckSwarmCellClaimBlocked(mission: $mission, cell: $cell, claimant: $claimant)
+    }
+
+    authorize AuthorizeSwarmWorkerExposure(
+        $turn: Turn,
+        $mission: SwarmMission,
+        $cell: SwarmWorkCell,
+        $worker: AgentProfile,
+        $parcel: SwarmBudgetParcel
+    ) using SwarmWorkerExposureGuardSet {
+        authority : CoordinationGovernanceBasis
+        exposure_eligible : CheckSwarmWorkerExposureEligible(turn: $turn, mission: $mission, cell: $cell, worker: $worker, parcel: $parcel)
+        exposure_blocked : CheckSwarmWorkerExposureBlocked(mission: $mission, cell: $cell, worker: $worker, parcel: $parcel)
+    }
+
+    authorize AuthorizeAutomationOccurrence(
+        $turn: Turn,
+        $schedule: AutomationSchedule,
+        $occurrence: AutomationOccurrence
+    ) using AutomationOccurrenceGuardSet {
+        authority : CoordinationGovernanceBasis
+        occurrence_eligible : CheckAutomationOccurrenceEligible(turn: $turn, schedule: $schedule, occurrence: $occurrence)
+        occurrence_blocked : CheckAutomationOccurrenceBlocked(turn: $turn, schedule: $schedule, occurrence: $occurrence)
+    }
+
+    export {
+        ResponsibilityHorizonComplete, ConflictingResponsibilityRecord, ConflictingMandateRecord,
+        PrincipalAuthorizedToIssueMandateOnScope, MandateOrResponsibilityHardBlocked,
+        ActiveMandatedAuthorityForTurn, ResponsibilityAccountableRecordIntact,
+        DelegationHorizonComplete, ParentTaskDelegationHorizonComplete,
+        ConflictingDelegationRequest, ConflictingAdmittedDelegationRecord,
+        ConflictingContributionRecord, ConflictingChildLifecycleState, ConflictingReconciliationReceipt,
+        ChildExceedsParentToolScope, DelegationBypassesHumanRefusal,
+        SpawnModeRequirementsSatisfied, SubagentDelegationHardBlocked, SubagentDelegationEligible,
+        ContributionIntegrationHardBlocked, ContributionIntegrationEligible,
+        UncertainEffectReconciledAtCurrentGen, AnyValidReconciliationForDelegation,
+        DelegationSettledForClosure, ParentTaskHasChildDelegation, ParentTaskHasUnsettledChild,
+        ParentTaskClosureEligible,
+        SwarmMissionHorizonComplete, ConflictingSwarmMissionRecord, ConflictingCoordinatorStatus,
+        ConflictingSwarmCellRecord, ConflictingSwarmLedger, ConflictingSwarmQuotaState,
+        CompetingActiveSwarmLease, UnfencedPriorCellHolder, ParcelDoubleAllocated,
+        SwarmCellClaimHardBlocked, SwarmCellClaimEligible,
+        SwarmWorkerExposureHardBlocked, SwarmWorkerExposureEligible,
+        AutomationHorizonComplete, ConflictingAutomationSchedule, ConflictingAutomationOccurrence,
+        ConflictingCommittedOccurrenceRevision, DuplicateAutomationTick,
+        AutomationRevisionResolvedLegally, AutomationOccurrenceHardBlocked, AutomationOccurrenceEligible,
+        CheckMandatedAuthority, CheckMandateHardBlocked, CheckResponsibilityPersists,
+        CheckSubagentDelegationEligible, CheckSubagentDelegationBlocked,
+        CheckContributionIntegrationEligible, CheckContributionIntegrationBlocked,
+        CheckUncertainReconciliation, CheckParentTaskClosureEligible,
+        CheckSwarmCellClaimEligible, CheckSwarmCellClaimBlocked,
+        CheckSwarmWorkerExposureEligible, CheckSwarmWorkerExposureBlocked,
+        CheckAutomationOccurrenceEligible, CheckAutomationOccurrenceBlocked,
+        MandatedResponsibilityGuardSet, ResponsibilityAccountabilityPolicy,
+        SubagentDelegationGuardSet, ContributionIntegrationGuardSet,
+        UncertainReconciliationPolicy, ParentTaskClosurePolicy,
+        SwarmCellClaimGuardSet, SwarmWorkerExposureGuardSet, AutomationOccurrenceGuardSet,
+        AuthorizeMandatedResponsibilityAction,
+        VerifyResponsibilityPersistsAfterRevocation,
+        AuthorizeSubagentDelegation,
+        AuthorizeContributionIntegration,
+        AuthorizeUncertainEffectReconciliation,
+        AuthorizeParentTaskClosure,
+        AuthorizeSwarmCellClaim,
+        AuthorizeSwarmWorkerExposure,
+        AuthorizeAutomationOccurrence
+    }
+}

@@ -1,0 +1,1647 @@
+/// Forma Agent Harness — Regimes Cognitivos Escopados, Simetria Documental Completa,
+/// `transform` Vinculado a Alvo e Escopo, GNNs Nativas `iWSP` Isoladas e `scenario`
+/// (`forma_harness::cognition`).
+///
+/// Governa todas as operações cognitivas com isolamento estrito por `(turn, agent, principal)`:
+/// 1. Simetria documental completa (`AgentPrivate`, `UserShared`, `ExplicitlyShared`,
+///    propriedade, concessão explícita, revogação e retratação de obra) em `AuthorizeOriginSpanOpen`
+///    e `AuthorizeCorpusNavigation`, segura sob `BoundedCoverage`;
+/// 2. Isolamento de escopo em `NavigateCorpusUnits`, `SummarizeCorpusDensity` e `InspectScenarioConditions`;
+/// 3. Vinculação efetiva de documento-alvo (`FDOCProjectionRequest` / `FSheetProjectionRequest`) e
+///    escopo de privacidade em `ProjectFDOCStructure` e `ProjectFSheetStructure` (+ gates `Authorize*`);
+/// 4. Isolamento de escopo dos portadores analíticos `iWSP` (`AuthorizeCognitiveAnalysis` com
+///    `PROHIBITION_OVERRIDES`, bloqueando arestas fora de escopo, retratadas ou de outro turno).
+module forma_harness::cognition {
+    import forma_harness::world
+    import forma_harness::world {
+        HarnessWorldTheory,
+        String,
+        CognitionContractBasis,
+        CounterfactualBasis,
+        SemanticRealm,
+        AgentRealm,
+        CorpusRealm,
+        DomainRealm,
+        AgentPrivate,
+        UserShared,
+        ExplicitlyShared,
+        Turn,
+        AgentProfile,
+        Referent,
+        AssertionNode,
+        ResponseProposal,
+        BelnapEpistemicStatus,
+        BelnapUnobserved,
+        BelnapSupported,
+        BelnapRefuted,
+        BelnapConflicted,
+        ProposalEpistemicMode,
+        AffirmativeProposalMode,
+        MinimalInquiryProposalMode,
+        WorldSnapshot,
+        SemanticWork,
+        FDOCWork,
+        FSheetWork,
+        AnchorSpan,
+        ActiveTurnFocus,
+        TurnInvokedByAgent,
+        CoverageReceipt,
+        ConflictingCoverageReceipt,
+        TurnCoverageComplete,
+        TurnCoverageBounded,
+        AttestedWorkLifecycleComplete,
+        AttestedWorkGrantHorizonComplete,
+        AttestedBelnapTurnHorizonComplete,
+        WorkInRealm,
+        WorkRetracted,
+        ExplicitWorkGrant,
+        WorkGrantRevoked,
+        WorkContainsUnit,
+        UnitContainsSubunit,
+        UnitAnchoredAt,
+        SpanBelongsToWork,
+        FDOCProjectionRequest,
+        FSheetProjectionRequest,
+        FDOCDeclaredBlock,
+        FSheetDeclaredCell,
+        ProjectedFDOCUnit,
+        ProjectedFSheetUnit,
+        RelationKind,
+        Dimension,
+        PositionValue,
+        DomainRelationAssertion,
+        DimensionPositionAssertion,
+        IncompatibleDimensionPositions,
+        AssertionRetracted,
+        AssertionSuperseded,
+        SourceRevokedForAssertion,
+        ExplicitScopeGrant,
+        ScopeGrantRevoked,
+        ReferentAliasLink,
+        TurnAdmittedStanceEdge,
+        TurnAdmittedNaryAssertion,
+        TurnAdmittedReferentEdge,
+        TurnSnapshotAuthorized,
+        ScenarioCondition,
+        TurnResponseProposed,
+        ResponseGroundedInTurn,
+        ProposalEpistemicPosture,
+        ProposalCriticalAssertion,
+        BelnapAssessmentRecorded,
+        EpistemicInquiryTargetsAssertion,
+        EpistemicInquiryTargetsUnobservedReferent
+    }
+    import forma_harness::transduction {
+        EgressBelnapHorizonComplete,
+        EgressConflictingProposal,
+        EgressConflictingPosture,
+        EgressKnownBelnapVal,
+        EgressInvalidBelnapStatusOnTurn,
+        EgressConflictingBelnap,
+        EgressConflictingTurnInvocation,
+        EgressDimHorizonVerified,
+        EgressAssertionDimConflicted,
+        EgressBelnapCleanSupported,
+        EgressBelnapNeedsInquiry,
+        EgressProposalBelnapValid,
+        EquivalentReferent,
+        CanonicalReferentForTurn
+    }
+    import forma_harness::context {
+        EligibleAssertionForTurn,
+        EligibleRelationalFactForTurn,
+        EligibleCanonicalPositionFactForTurn,
+        EligibleReferentEdgeForTurn,
+        ActiveDimensionConflict,
+        TurnAnchorReferent
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Simetria Documental (`AgentPrivate`, `UserShared`, `ExplicitlyShared`)
+    //    e Segurança de `naf` sob `BoundedCoverage`
+    // -------------------------------------------------------------------------
+    relation WorkLifecycleHorizonComplete {
+        role turn: Turn
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation WorkGrantHorizonComplete {
+        role turn: Turn
+        role work: SemanticWork
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation WorkEpistemicallyActiveForTurn {
+        role turn: Turn
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation ValidCognitionWorkRealmCarrier {
+        role realm: SemanticRealm
+        premise_origin : $consequence_only
+    }
+
+    relation RecordedCognitionWorkKey {
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingCognitionWorkRecord {
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingCognitionWorkGrant {
+        role work: SemanticWork
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation WorkScopeVisibleToTurn {
+        role turn: Turn
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation WorkAccessibleInTurn {
+        role turn: Turn
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation SpanOpenPermitted {
+        role turn: Turn
+        role span: AnchorSpan
+        premise_origin : $consequence_only
+    }
+
+    relation FDOCProjectionAuthorizedForTurn {
+        role turn: Turn
+        role doc: FDOCWork
+        premise_origin : $consequence_only
+    }
+
+    relation FSheetProjectionAuthorizedForTurn {
+        role turn: Turn
+        role sheet: FSheetWork
+        premise_origin : $consequence_only
+    }
+
+    relation CognitiveAnalysisScopeViolation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation CognitiveAnalysisAuthenticated {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    rule WorkGrantHorizonByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ExplicitWorkGrant(work: ?w, grantee_agent: ?ag, granted_by: ?op)
+        derive positive WorkGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+    }
+
+    rule WorkGrantHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedWorkGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+        derive positive WorkGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+    }
+
+    rule WorkHorizonByTotalCoverage using HarnessWorldTheory {
+        when WorkScopeVisibleToTurn(turn: ?t, work: ?w)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive WorkLifecycleHorizonComplete(turn: ?t, work: ?w)
+    }
+
+    rule WorkHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedWorkLifecycleComplete(turn: ?t, work: ?w)
+        when WorkScopeVisibleToTurn(turn: ?t, work: ?w)
+        derive positive WorkLifecycleHorizonComplete(turn: ?t, work: ?w)
+    }
+
+    rule DeriveWorkEpistemicallyActive using HarnessWorldTheory {
+        when WorkLifecycleHorizonComplete(turn: ?t, work: ?w)
+        naf WorkRetracted(work: ?w)
+        derive positive WorkEpistemicallyActiveForTurn(turn: ?t, work: ?w)
+        derive positive WorkAccessibleInTurn(turn: ?t, work: ?w)
+    }
+
+    rule ProjectCognitionWorkKey using HarnessWorldTheory {
+        when WorkInRealm(work: ?w, realm: ?rm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?w == ?w
+        derive positive RecordedCognitionWorkKey(work: ?w)
+    }
+    rule EnumCognitionWorkRealmAgent using HarnessWorldTheory {
+        when WorkInRealm(work: ?w, realm: AgentRealm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?w == ?w
+        derive positive ValidCognitionWorkRealmCarrier(realm: AgentRealm)
+    }
+    rule EnumCognitionWorkRealmCorpus using HarnessWorldTheory {
+        when WorkInRealm(work: ?w, realm: CorpusRealm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?w == ?w
+        derive positive ValidCognitionWorkRealmCarrier(realm: CorpusRealm)
+    }
+    rule EnumCognitionWorkRealmDomain using HarnessWorldTheory {
+        when WorkInRealm(work: ?w, realm: DomainRealm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?w == ?w
+        derive positive ValidCognitionWorkRealmCarrier(realm: DomainRealm)
+    }
+    rule DetectConflictingCognitionWorkByCount using HarnessWorldTheory {
+        when RecordedCognitionWorkKey(work: ?w)
+        aggregate ?n = COUNT(WorkInRealm) by WorkInRealm.work as ?w
+        where ?n > 1
+        derive positive ConflictingCognitionWorkRecord(work: ?w)
+    }
+    rule DetectOpenCognitionWorkRealm using HarnessWorldTheory {
+        when WorkInRealm(work: ?w, realm: ?rm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        naf ValidCognitionWorkRealmCarrier(realm: ?rm)
+        derive positive ConflictingCognitionWorkRecord(work: ?w)
+    }
+    rule DetectConflictingCognitionWorkGrant using HarnessWorldTheory {
+        when ExplicitWorkGrant(work: ?w, grantee_agent: ?ag)
+        aggregate ?cnt = COUNT(ExplicitWorkGrant) by ExplicitWorkGrant.work as ?w, ExplicitWorkGrant.grantee_agent as ?ag
+        where ?cnt > 1
+        derive positive ConflictingCognitionWorkGrant(work: ?w, grantee_agent: ?ag)
+    }
+
+    rule WorkScopeAgentPrivate using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when WorkInRealm(
+            work: ?w,
+            realm: ?rm,
+            privacy: AgentPrivate,
+            owner_agent: ?ag,
+            owner_principal: ?pr
+        )
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingCognitionWorkRecord(work: ?w)
+        derive positive WorkScopeVisibleToTurn(turn: ?t, work: ?w)
+    }
+
+    rule WorkScopeUserShared using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when WorkInRealm(
+            work: ?w,
+            realm: ?rm,
+            privacy: UserShared,
+            owner_agent: ?oa,
+            owner_principal: ?pr
+        )
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingCognitionWorkRecord(work: ?w)
+        derive positive WorkScopeVisibleToTurn(turn: ?t, work: ?w)
+    }
+
+    rule WorkScopeExplicitGrant using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when WorkInRealm(
+            work: ?w,
+            realm: ?rm,
+            privacy: ExplicitlyShared,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        when ExplicitWorkGrant(work: ?w, grantee_agent: ?ag, granted_by: ?op)
+        when WorkGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingCognitionWorkRecord(work: ?w)
+        naf ConflictingCognitionWorkGrant(work: ?w, grantee_agent: ?ag)
+        naf WorkGrantRevoked(work: ?w, grantee_agent: ?ag)
+        derive positive WorkScopeVisibleToTurn(turn: ?t, work: ?w)
+    }
+
+    rule DeriveSpanOpenPermitted using HarnessWorldTheory {
+        when WorkAccessibleInTurn(turn: ?t, work: ?w)
+        when SpanBelongsToWork(span: ?sp, work: ?w)
+        derive positive SpanOpenPermitted(turn: ?t, span: ?sp)
+    }
+
+    rule DeriveFDOCProjectionAuthorized using HarnessWorldTheory {
+        when FDOCProjectionRequest(turn: ?t, doc: ?doc)
+        when WorkAccessibleInTurn(turn: ?t, work: ?doc)
+        derive positive FDOCProjectionAuthorizedForTurn(turn: ?t, doc: ?doc)
+    }
+
+    rule DeriveFSheetProjectionAuthorized using HarnessWorldTheory {
+        when FSheetProjectionRequest(turn: ?t, sheet: ?sheet)
+        when WorkAccessibleInTurn(turn: ?t, work: ?sheet)
+        derive positive FSheetProjectionAuthorizedForTurn(turn: ?t, sheet: ?sheet)
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Isolamento de Escopo para Operadores Analíticos `iWSP` (`Analyze*`)
+    // -------------------------------------------------------------------------
+    rule DeriveCognitiveAnalysisAuth using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive CognitiveAnalysisAuthenticated(turn: ?t)
+    }
+
+    rule DetectCrossTurnStanceCarrier using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when TurnAdmittedStanceEdge(turn: ?other_t, from: ?a1, to: ?a2)
+        where ?other_t != ?t
+        derive positive CognitiveAnalysisScopeViolation(turn: ?t)
+    }
+
+    rule DetectUnauthorizedStanceSource using HarnessWorldTheory {
+        when TurnAdmittedStanceEdge(turn: ?t, from: ?a1, to: ?a2)
+        naf EligibleAssertionForTurn(turn: ?t, assertion: ?a1)
+        derive positive CognitiveAnalysisScopeViolation(turn: ?t)
+    }
+
+    rule DetectUnauthorizedStanceTarget using HarnessWorldTheory {
+        when TurnAdmittedStanceEdge(turn: ?t, from: ?a1, to: ?a2)
+        naf EligibleAssertionForTurn(turn: ?t, assertion: ?a2)
+        derive positive CognitiveAnalysisScopeViolation(turn: ?t)
+    }
+
+    rule DetectCrossTurnNaryCarrier using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when TurnAdmittedNaryAssertion(
+            turn: ?other_t,
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o
+        )
+        where ?other_t != ?t
+        derive positive CognitiveAnalysisScopeViolation(turn: ?t)
+    }
+
+    rule DetectUnauthorizedNaryCarrier using HarnessWorldTheory {
+        when TurnAdmittedNaryAssertion(
+            turn: ?t,
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o
+        )
+        naf EligibleRelationalFactForTurn(
+            turn: ?t,
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o
+        )
+        derive positive CognitiveAnalysisScopeViolation(turn: ?t)
+    }
+
+    rule DetectCrossTurnReferentCarrier using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when TurnAdmittedReferentEdge(turn: ?other_t, from_ref: ?r1, to_ref: ?r2)
+        where ?other_t != ?t
+        derive positive CognitiveAnalysisScopeViolation(turn: ?t)
+    }
+
+    rule DetectUnauthorizedReferentCarrier using HarnessWorldTheory {
+        when TurnAdmittedReferentEdge(turn: ?t, from_ref: ?r1, to_ref: ?r2)
+        naf EligibleReferentEdgeForTurn(turn: ?t, from_ref: ?r1, to_ref: ?r2)
+        derive positive CognitiveAnalysisScopeViolation(turn: ?t)
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Inferências e Gates de Governança Documental, Projeção e Análise
+    // -------------------------------------------------------------------------
+    infer CheckWorkAccessibleInTurn($turn: Turn, $work: SemanticWork) using HarnessWorldTheory {
+        goal WorkAccessibleInTurn(turn: $turn, work: $work)
+    }
+
+    infer CheckSpanOpenPermitted($turn: Turn, $span: AnchorSpan) using HarnessWorldTheory {
+        goal SpanOpenPermitted(turn: $turn, span: $span)
+    }
+
+    infer CheckFDOCProjectionAuthorized($turn: Turn, $doc: FDOCWork) using HarnessWorldTheory {
+        goal FDOCProjectionAuthorizedForTurn(turn: $turn, doc: $doc)
+    }
+
+    infer CheckFSheetProjectionAuthorized($turn: Turn, $sheet: FSheetWork) using HarnessWorldTheory {
+        goal FSheetProjectionAuthorizedForTurn(turn: $turn, sheet: $sheet)
+    }
+
+    infer CheckCognitiveAnalysisAuth($turn: Turn) using HarnessWorldTheory {
+        goal CognitiveAnalysisAuthenticated(turn: $turn)
+    }
+
+    infer CheckCognitiveAnalysisViolation($turn: Turn) using HarnessWorldTheory {
+        goal CognitiveAnalysisScopeViolation(turn: $turn)
+    }
+
+    policy OriginSpanAccessPolicy using CognitionContractBasis {
+        clause allow {
+            where $permitted
+            note: "abertura literal de trecho exige obra ativa, horizonte negativo completo e simetria de escopo"
+        }
+    }
+
+    policy CorpusWorkAccessPolicy using CognitionContractBasis {
+        clause allow {
+            where $accessible
+            note: "navegação documental exige obra ativa, horizonte negativo completo e escopo permitido"
+        }
+    }
+
+    policy StructuredProjectionPolicy using CognitionContractBasis {
+        clause allow {
+            where $authorized_target
+            note: "projeção estrutural FDOC/FSheet alcança exclusivamente o documento solicitado e visível no turno"
+        }
+    }
+
+    policy CognitiveAnalysisAuthPolicy using CognitionContractBasis {
+        clause allow {
+            where $turn_authenticated
+            note: "análise estrutural exige turno autenticado com recibo de cobertura"
+        }
+    }
+
+    policy CognitiveAnalysisIsolationPolicy using CognitionContractBasis {
+        clause allow {
+            where not $scope_violation
+            note: "nenhuma aresta fora de escopo, retratada ou de outro turno pode ingressar nos operadores iWSP"
+        }
+    }
+
+    policy set CognitiveAnalysisGuardSet combines PROHIBITION_OVERRIDES {
+        CognitiveAnalysisAuthPolicy,
+        CognitiveAnalysisIsolationPolicy
+    }
+
+    authorize AuthorizeOriginSpanOpen($turn: Turn, $span: AnchorSpan) using OriginSpanAccessPolicy {
+        authority : CognitionContractBasis
+        permitted : CheckSpanOpenPermitted(turn: $turn, span: $span)
+    }
+
+    authorize AuthorizeCorpusNavigation($turn: Turn, $work: SemanticWork) using CorpusWorkAccessPolicy {
+        authority : CognitionContractBasis
+        accessible : CheckWorkAccessibleInTurn(turn: $turn, work: $work)
+    }
+
+    authorize AuthorizeFDOCProjection($turn: Turn, $doc: FDOCWork) using StructuredProjectionPolicy {
+        authority : CognitionContractBasis
+        authorized_target : CheckFDOCProjectionAuthorized(turn: $turn, doc: $doc)
+    }
+
+    authorize AuthorizeFSheetProjection($turn: Turn, $sheet: FSheetWork) using StructuredProjectionPolicy {
+        authority : CognitionContractBasis
+        authorized_target : CheckFSheetProjectionAuthorized(turn: $turn, sheet: $sheet)
+    }
+
+    authorize AuthorizeCognitiveAnalysis($turn: Turn) using CognitiveAnalysisGuardSet {
+        authority : CognitionContractBasis
+        turn_authenticated : CheckCognitiveAnalysisAuth(turn: $turn)
+        scope_violation : CheckCognitiveAnalysisViolation(turn: $turn)
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Navegação e Densidade sobre `CorpusRealm` Estritamente Isoladas por Escopo
+    // -------------------------------------------------------------------------
+    match NavigateCorpusUnits() {
+        pattern ?focus: ActiveTurnFocus(turn: ?turn)
+        not exists {
+            pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+            pattern ?amb_focus: ActiveTurnFocus(turn: ?other_focus_turn)
+            where ?other_focus_turn != ?turn
+        }
+        pattern ?inv: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+        not exists {
+            pattern ?inv_s1: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_c1: TurnInvokedByAgent(turn: ?turn, agent: ?o_ag1, principal: ?a_pr1)
+            where ?o_ag1 != ?agent
+        }
+        not exists {
+            pattern ?inv_s2: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_c2: TurnInvokedByAgent(turn: ?turn, agent: ?a_ag2, principal: ?o_pr2)
+            where ?o_pr2 != ?principal
+        }
+        not exists {
+            pattern ?cr_n1: CoverageReceipt(turn: ?turn, mode: ?cm_n1, truncated_edges: ?cn_n1)
+            pattern ?cr_n2: CoverageReceipt(turn: ?turn, mode: ?cm_n2, truncated_edges: ?cn_n2)
+            where ?cm_n1 != ?cm_n2
+        }
+        not exists {
+            pattern ?cr_n3: CoverageReceipt(turn: ?turn, mode: ?cm_n3, truncated_edges: ?cn_n3)
+            pattern ?cr_n4: CoverageReceipt(turn: ?turn, mode: ?cm_n4, truncated_edges: ?cn_n4)
+            where ?cn_n3 != ?cn_n4
+        }
+        pattern ?top: WorkContainsUnit(container: ?work, unit: ?root_unit)
+        pattern ?leaf_anchor: UnitAnchoredAt(unit: ?leaf_unit, span: ?leaf_span)
+        alternative {
+            branch {
+                pattern ?cov_tot: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::TotalCoverage,
+                    truncated_edges: 0
+                )
+            }
+            branch {
+                pattern ?cov_bnd: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::BoundedCoverage,
+                    truncated_edges: ?tr_w
+                )
+                where ?tr_w >= 0
+                pattern ?att_wl: AttestedWorkLifecycleComplete(turn: ?turn, work: ?work)
+            }
+        }
+        not exists {
+            pattern ?w_ret: WorkRetracted(work: ?work)
+        }
+        not exists {
+            pattern ?wr_a1: WorkInRealm(work: ?work, realm: ?wrm1, privacy: ?wpv1, owner_agent: ?woa1, owner_principal: ?wop1)
+            pattern ?wr_a2: WorkInRealm(work: ?work, realm: ?wrm2, privacy: ?wpv2, owner_agent: ?woa2, owner_principal: ?wop2)
+            where ?wpv1 != ?wpv2
+        }
+        not exists {
+            pattern ?wr_b1: WorkInRealm(work: ?work, realm: ?wrm3, privacy: ?wpv3, owner_agent: ?woa3, owner_principal: ?wop3)
+            pattern ?wr_b2: WorkInRealm(work: ?work, realm: ?wrm4, privacy: ?wpv4, owner_agent: ?woa4, owner_principal: ?wop4)
+            where ?woa3 != ?woa4
+        }
+        not exists {
+            pattern ?wr_c1: WorkInRealm(work: ?work, realm: ?wrm5, privacy: ?wpv5, owner_agent: ?woa5, owner_principal: ?wop5)
+            pattern ?wr_c2: WorkInRealm(work: ?work, realm: ?wrm6, privacy: ?wpv6, owner_agent: ?woa6, owner_principal: ?wop6)
+            where ?wop5 != ?wop6
+        }
+        not exists {
+            pattern ?wr_d1: WorkInRealm(work: ?work, realm: ?wrm7, privacy: ?wpv7, owner_agent: ?woa7, owner_principal: ?wop7)
+            pattern ?wr_d2: WorkInRealm(work: ?work, realm: ?wrm8, privacy: ?wpv8, owner_agent: ?woa8, owner_principal: ?wop8)
+            where ?wrm7 != ?wrm8
+        }
+        alternative {
+            branch {
+                pattern ?nav_rm_ag: WorkInRealm(
+                    work: ?work,
+                    realm: forma_harness::world::AgentRealm,
+                    privacy: ?nav_rmpv1,
+                    owner_agent: ?nav_rmoa1,
+                    owner_principal: ?nav_rmop1
+                )
+            }
+            branch {
+                pattern ?nav_rm_cp: WorkInRealm(
+                    work: ?work,
+                    realm: forma_harness::world::CorpusRealm,
+                    privacy: ?nav_rmpv2,
+                    owner_agent: ?nav_rmoa2,
+                    owner_principal: ?nav_rmop2
+                )
+            }
+            branch {
+                pattern ?nav_rm_dm: WorkInRealm(
+                    work: ?work,
+                    realm: forma_harness::world::DomainRealm,
+                    privacy: ?nav_rmpv3,
+                    owner_agent: ?nav_rmoa3,
+                    owner_principal: ?nav_rmop3
+                )
+            }
+        }
+        alternative {
+            branch {
+                pattern ?w_priv: WorkInRealm(
+                    work: ?work,
+                    realm: ?realm_p,
+                    privacy: forma_harness::world::AgentPrivate,
+                    owner_agent: ?agent,
+                    owner_principal: ?principal
+                )
+            }
+            branch {
+                pattern ?w_usr: WorkInRealm(
+                    work: ?work,
+                    realm: ?realm_u,
+                    privacy: forma_harness::world::UserShared,
+                    owner_agent: ?owner_au,
+                    owner_principal: ?principal
+                )
+            }
+            branch {
+                pattern ?w_exp: WorkInRealm(
+                    work: ?work,
+                    realm: ?realm_e,
+                    privacy: forma_harness::world::ExplicitlyShared,
+                    owner_agent: ?owner_ae,
+                    owner_principal: ?granter
+                )
+                pattern ?w_grant: ExplicitWorkGrant(
+                    work: ?work,
+                    grantee_agent: ?agent,
+                    granted_by: ?granter
+                )
+                alternative {
+                    branch {
+                        pattern ?cov_gt: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?cov_gb: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?tr_g
+                        )
+                        where ?tr_g >= 0
+                        pattern ?att_wg: AttestedWorkGrantHorizonComplete(
+                            turn: ?turn,
+                            work: ?work,
+                            grantee_agent: ?agent
+                        )
+                    }
+                }
+                not exists {
+                    pattern ?wg_nav_s: ExplicitWorkGrant(work: ?work, grantee_agent: ?agent, granted_by: ?granter)
+                    pattern ?wg_nav_c: ExplicitWorkGrant(work: ?work, grantee_agent: ?agent, granted_by: ?nav_other_g)
+                    where ?nav_other_g != ?granter
+                }
+                not exists {
+                    pattern ?w_rev: WorkGrantRevoked(work: ?work, grantee_agent: ?agent)
+                }
+            }
+        }
+        optional {
+            pattern ?root_anchor: UnitAnchoredAt(unit: ?root_unit, span: ?root_span)
+        }
+        path ?subpath from ?root_unit to ?leaf_unit {
+            repeat 1..3 {
+                step UnitContainsSubunit from parent_unit to child_unit
+            }
+        }
+    }
+
+    match SummarizeCorpusDensity() {
+        pattern ?focus: ActiveTurnFocus(turn: ?turn)
+        not exists {
+            pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+            pattern ?amb_focus: ActiveTurnFocus(turn: ?other_focus_turn)
+            where ?other_focus_turn != ?turn
+        }
+        pattern ?inv: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+        not exists {
+            pattern ?inv_d1: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_dc1: TurnInvokedByAgent(turn: ?turn, agent: ?od_ag1, principal: ?ad_pr1)
+            where ?od_ag1 != ?agent
+        }
+        not exists {
+            pattern ?inv_d2: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_dc2: TurnInvokedByAgent(turn: ?turn, agent: ?ad_ag2, principal: ?od_pr2)
+            where ?od_pr2 != ?principal
+        }
+        not exists {
+            pattern ?cr_d1: CoverageReceipt(turn: ?turn, mode: ?cm_d1, truncated_edges: ?cn_d1)
+            pattern ?cr_d2: CoverageReceipt(turn: ?turn, mode: ?cm_d2, truncated_edges: ?cn_d2)
+            where ?cm_d1 != ?cm_d2
+        }
+        not exists {
+            pattern ?cr_d3: CoverageReceipt(turn: ?turn, mode: ?cm_d3, truncated_edges: ?cn_d3)
+            pattern ?cr_d4: CoverageReceipt(turn: ?turn, mode: ?cm_d4, truncated_edges: ?cn_d4)
+            where ?cn_d3 != ?cn_d4
+        }
+        pattern ?u: WorkContainsUnit(container: ?work, unit: ?unit)
+        alternative {
+            branch {
+                pattern ?cov_tot: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::TotalCoverage,
+                    truncated_edges: 0
+                )
+            }
+            branch {
+                pattern ?cov_bnd: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::BoundedCoverage,
+                    truncated_edges: ?tr_w
+                )
+                where ?tr_w >= 0
+                pattern ?att_wl: AttestedWorkLifecycleComplete(turn: ?turn, work: ?work)
+            }
+        }
+        not exists {
+            pattern ?w_ret: WorkRetracted(work: ?work)
+        }
+        not exists {
+            pattern ?wrd_a1: WorkInRealm(work: ?work, realm: ?wdrm1, privacy: ?wdpv1, owner_agent: ?wdoa1, owner_principal: ?wdop1)
+            pattern ?wrd_a2: WorkInRealm(work: ?work, realm: ?wdrm2, privacy: ?wdpv2, owner_agent: ?wdoa2, owner_principal: ?wdop2)
+            where ?wdpv1 != ?wdpv2
+        }
+        not exists {
+            pattern ?wrd_b1: WorkInRealm(work: ?work, realm: ?wdrm3, privacy: ?wdpv3, owner_agent: ?wdoa3, owner_principal: ?wdop3)
+            pattern ?wrd_b2: WorkInRealm(work: ?work, realm: ?wdrm4, privacy: ?wdpv4, owner_agent: ?wdoa4, owner_principal: ?wdop4)
+            where ?wdoa3 != ?wdoa4
+        }
+        not exists {
+            pattern ?wrd_c1: WorkInRealm(work: ?work, realm: ?wdrm5, privacy: ?wdpv5, owner_agent: ?wdoa5, owner_principal: ?wdop5)
+            pattern ?wrd_c2: WorkInRealm(work: ?work, realm: ?wdrm6, privacy: ?wdpv6, owner_agent: ?wdoa6, owner_principal: ?wdop6)
+            where ?wdop5 != ?wdop6
+        }
+        not exists {
+            pattern ?wrd_d1: WorkInRealm(work: ?work, realm: ?wdrm7, privacy: ?wdpv7, owner_agent: ?wdoa7, owner_principal: ?wdop7)
+            pattern ?wrd_d2: WorkInRealm(work: ?work, realm: ?wdrm8, privacy: ?wdpv8, owner_agent: ?wdoa8, owner_principal: ?wdop8)
+            where ?wdrm7 != ?wdrm8
+        }
+        alternative {
+            branch {
+                pattern ?sum_rm_ag: WorkInRealm(
+                    work: ?work,
+                    realm: forma_harness::world::AgentRealm,
+                    privacy: ?sum_rmpv1,
+                    owner_agent: ?sum_rmoa1,
+                    owner_principal: ?sum_rmop1
+                )
+            }
+            branch {
+                pattern ?sum_rm_cp: WorkInRealm(
+                    work: ?work,
+                    realm: forma_harness::world::CorpusRealm,
+                    privacy: ?sum_rmpv2,
+                    owner_agent: ?sum_rmoa2,
+                    owner_principal: ?sum_rmop2
+                )
+            }
+            branch {
+                pattern ?sum_rm_dm: WorkInRealm(
+                    work: ?work,
+                    realm: forma_harness::world::DomainRealm,
+                    privacy: ?sum_rmpv3,
+                    owner_agent: ?sum_rmoa3,
+                    owner_principal: ?sum_rmop3
+                )
+            }
+        }
+        alternative {
+            branch {
+                pattern ?w_priv: WorkInRealm(
+                    work: ?work,
+                    realm: ?realm_p,
+                    privacy: forma_harness::world::AgentPrivate,
+                    owner_agent: ?agent,
+                    owner_principal: ?principal
+                )
+            }
+            branch {
+                pattern ?w_usr: WorkInRealm(
+                    work: ?work,
+                    realm: ?realm_u,
+                    privacy: forma_harness::world::UserShared,
+                    owner_agent: ?owner_au,
+                    owner_principal: ?principal
+                )
+            }
+            branch {
+                pattern ?w_exp: WorkInRealm(
+                    work: ?work,
+                    realm: ?realm_e,
+                    privacy: forma_harness::world::ExplicitlyShared,
+                    owner_agent: ?owner_ae,
+                    owner_principal: ?granter
+                )
+                pattern ?w_grant: ExplicitWorkGrant(
+                    work: ?work,
+                    grantee_agent: ?agent,
+                    granted_by: ?granter
+                )
+                alternative {
+                    branch {
+                        pattern ?cov_gt: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?cov_gb: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?tr_g
+                        )
+                        where ?tr_g >= 0
+                        pattern ?att_wg: AttestedWorkGrantHorizonComplete(
+                            turn: ?turn,
+                            work: ?work,
+                            grantee_agent: ?agent
+                        )
+                    }
+                }
+                not exists {
+                    pattern ?wg_sum_s: ExplicitWorkGrant(work: ?work, grantee_agent: ?agent, granted_by: ?granter)
+                    pattern ?wg_sum_c: ExplicitWorkGrant(work: ?work, grantee_agent: ?agent, granted_by: ?sum_other_g)
+                    where ?sum_other_g != ?granter
+                }
+                not exists {
+                    pattern ?w_rev: WorkGrantRevoked(work: ?work, grantee_agent: ?agent)
+                }
+            }
+        }
+        group by ?work
+        aggregate COUNT(?u) as ?unit_count
+    }
+
+    match InspectScenarioConditions() {
+        pattern ?focus: ActiveTurnFocus(turn: ?turn)
+        not exists {
+            pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+            pattern ?amb_focus: ActiveTurnFocus(turn: ?other_focus_turn)
+            where ?other_focus_turn != ?turn
+        }
+        pattern ?inv_sc: TurnInvokedByAgent(turn: ?turn, agent: ?sc_agent, principal: ?sc_principal)
+        not exists {
+            pattern ?inv_sc_s1: TurnInvokedByAgent(turn: ?turn, agent: ?sc_agent, principal: ?sc_principal)
+            pattern ?inv_sc_c1: TurnInvokedByAgent(turn: ?turn, agent: ?sc_oag, principal: ?sc_apr)
+            where ?sc_oag != ?sc_agent
+        }
+        not exists {
+            pattern ?inv_sc_s2: TurnInvokedByAgent(turn: ?turn, agent: ?sc_agent, principal: ?sc_principal)
+            pattern ?inv_sc_c2: TurnInvokedByAgent(turn: ?turn, agent: ?sc_aag, principal: ?sc_opr)
+            where ?sc_opr != ?sc_principal
+        }
+        not exists {
+            pattern ?cr_sc1: CoverageReceipt(turn: ?turn, mode: ?cm_sc1, truncated_edges: ?cn_sc1)
+            pattern ?cr_sc2: CoverageReceipt(turn: ?turn, mode: ?cm_sc2, truncated_edges: ?cn_sc2)
+            where ?cm_sc1 != ?cm_sc2
+        }
+        not exists {
+            pattern ?cr_sc3: CoverageReceipt(turn: ?turn, mode: ?cm_sc3, truncated_edges: ?cn_sc3)
+            pattern ?cr_sc4: CoverageReceipt(turn: ?turn, mode: ?cm_sc4, truncated_edges: ?cn_sc4)
+            where ?cn_sc3 != ?cn_sc4
+        }
+        alternative {
+            branch {
+                pattern ?cov_sc_t: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+            }
+            branch {
+                pattern ?cov_sc_b: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?tr_sc)
+                where ?tr_sc >= 0
+            }
+        }
+        pattern ?snap: TurnSnapshotAuthorized(turn: ?turn, world: ?world)
+        not exists {
+            pattern ?snap_self: TurnSnapshotAuthorized(turn: ?turn, world: ?world)
+            pattern ?snap_conf: TurnSnapshotAuthorized(turn: ?turn, world: ?other_world)
+            where ?other_world != ?world
+        }
+        pattern ?sc: ScenarioCondition(turn: ?turn, world: ?world, label: ?label)
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Transformações Determinísticas Nativas (`FDOC` e `FSheet`) Vinculadas
+    //    ao Documento Solicitado (`*ProjectionRequest`) e Escopo do Turno
+    // -------------------------------------------------------------------------
+    transform ProjectFDOCStructure() using FDOCDeclaredBlock {
+        rule project_fdoc_block {
+            match {
+                pattern ?focus: ActiveTurnFocus(turn: ?turn)
+                not exists {
+                    pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+                    pattern ?amb_focus: ActiveTurnFocus(turn: ?other_focus_turn)
+                    where ?other_focus_turn != ?turn
+                }
+                pattern ?inv: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+                not exists {
+                    pattern ?inv_fd1: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+                    pattern ?inv_fdc1: TurnInvokedByAgent(turn: ?turn, agent: ?ofd_ag1, principal: ?afd_pr1)
+                    where ?ofd_ag1 != ?agent
+                }
+                not exists {
+                    pattern ?inv_fd2: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+                    pattern ?inv_fdc2: TurnInvokedByAgent(turn: ?turn, agent: ?afd_ag2, principal: ?ofd_pr2)
+                    where ?ofd_pr2 != ?principal
+                }
+                not exists {
+                    pattern ?cr_fd1: CoverageReceipt(turn: ?turn, mode: ?cm_fd1, truncated_edges: ?cn_fd1)
+                    pattern ?cr_fd2: CoverageReceipt(turn: ?turn, mode: ?cm_fd2, truncated_edges: ?cn_fd2)
+                    where ?cm_fd1 != ?cm_fd2
+                }
+                not exists {
+                    pattern ?cr_fd3: CoverageReceipt(turn: ?turn, mode: ?cm_fd3, truncated_edges: ?cn_fd3)
+                    pattern ?cr_fd4: CoverageReceipt(turn: ?turn, mode: ?cm_fd4, truncated_edges: ?cn_fd4)
+                    where ?cn_fd3 != ?cn_fd4
+                }
+                pattern ?req: FDOCProjectionRequest(turn: ?turn, doc: ?doc)
+                pattern ?b: FDOCDeclaredBlock(
+                    doc: ?doc,
+                    block: ?block,
+                    heading: ?heading,
+                    span: ?span
+                )
+                alternative {
+                    branch {
+                        pattern ?cov_tot: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?cov_bnd: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?tr_w
+                        )
+                        where ?tr_w >= 0
+                        pattern ?att_wl: AttestedWorkLifecycleComplete(turn: ?turn, work: ?doc)
+                    }
+                }
+                not exists {
+                    pattern ?w_ret: WorkRetracted(work: ?doc)
+                }
+                not exists {
+                    pattern ?wrfd_a1: WorkInRealm(work: ?doc, realm: ?fdrm1, privacy: ?fdpv1, owner_agent: ?fdoa1, owner_principal: ?fdop1)
+                    pattern ?wrfd_a2: WorkInRealm(work: ?doc, realm: ?fdrm2, privacy: ?fdpv2, owner_agent: ?fdoa2, owner_principal: ?fdop2)
+                    where ?fdpv1 != ?fdpv2
+                }
+                not exists {
+                    pattern ?wrfd_b1: WorkInRealm(work: ?doc, realm: ?fdrm3, privacy: ?fdpv3, owner_agent: ?fdoa3, owner_principal: ?fdop3)
+                    pattern ?wrfd_b2: WorkInRealm(work: ?doc, realm: ?fdrm4, privacy: ?fdpv4, owner_agent: ?fdoa4, owner_principal: ?fdop4)
+                    where ?fdoa3 != ?fdoa4
+                }
+                not exists {
+                    pattern ?wrfd_c1: WorkInRealm(work: ?doc, realm: ?fdrm5, privacy: ?fdpv5, owner_agent: ?fdoa5, owner_principal: ?fdop5)
+                    pattern ?wrfd_c2: WorkInRealm(work: ?doc, realm: ?fdrm6, privacy: ?fdpv6, owner_agent: ?fdoa6, owner_principal: ?fdop6)
+                    where ?fdop5 != ?fdop6
+                }
+                not exists {
+                    pattern ?wrfd_d1: WorkInRealm(work: ?doc, realm: ?fdrm7, privacy: ?fdpv7, owner_agent: ?fdoa7, owner_principal: ?fdop7)
+                    pattern ?wrfd_d2: WorkInRealm(work: ?doc, realm: ?fdrm8, privacy: ?fdpv8, owner_agent: ?fdoa8, owner_principal: ?fdop8)
+                    where ?fdrm7 != ?fdrm8
+                }
+                alternative {
+                    branch {
+                        pattern ?fdoc_rm_ag: WorkInRealm(
+                            work: ?doc,
+                            realm: forma_harness::world::AgentRealm,
+                            privacy: ?fdoc_rmpv1,
+                            owner_agent: ?fdoc_rmoa1,
+                            owner_principal: ?fdoc_rmop1
+                        )
+                    }
+                    branch {
+                        pattern ?fdoc_rm_cp: WorkInRealm(
+                            work: ?doc,
+                            realm: forma_harness::world::CorpusRealm,
+                            privacy: ?fdoc_rmpv2,
+                            owner_agent: ?fdoc_rmoa2,
+                            owner_principal: ?fdoc_rmop2
+                        )
+                    }
+                    branch {
+                        pattern ?fdoc_rm_dm: WorkInRealm(
+                            work: ?doc,
+                            realm: forma_harness::world::DomainRealm,
+                            privacy: ?fdoc_rmpv3,
+                            owner_agent: ?fdoc_rmoa3,
+                            owner_principal: ?fdoc_rmop3
+                        )
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?w_priv: WorkInRealm(
+                            work: ?doc,
+                            realm: ?realm_p,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?w_usr: WorkInRealm(
+                            work: ?doc,
+                            realm: ?realm_u,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?owner_au,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?w_exp: WorkInRealm(
+                            work: ?doc,
+                            realm: ?realm_e,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?owner_ae,
+                            owner_principal: ?granter
+                        )
+                        pattern ?w_grant: ExplicitWorkGrant(
+                            work: ?doc,
+                            grantee_agent: ?agent,
+                            granted_by: ?granter
+                        )
+                        alternative {
+                            branch {
+                                pattern ?cov_gt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?cov_gb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?tr_g
+                                )
+                                where ?tr_g >= 0
+                                pattern ?att_wg: AttestedWorkGrantHorizonComplete(
+                                    turn: ?turn,
+                                    work: ?doc,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?wg_fd_s: ExplicitWorkGrant(work: ?doc, grantee_agent: ?agent, granted_by: ?granter)
+                            pattern ?wg_fd_c: ExplicitWorkGrant(work: ?doc, grantee_agent: ?agent, granted_by: ?fd_other_g)
+                            where ?fd_other_g != ?granter
+                        }
+                        not exists {
+                            pattern ?w_rev: WorkGrantRevoked(work: ?doc, grantee_agent: ?agent)
+                        }
+                    }
+                }
+            }
+            per match
+            construct ProjectedFDOCUnit as $unit {
+                role doc: ?doc
+                role block: ?block
+                role heading: ?heading
+                role anchor: ?span
+            }
+        }
+    }
+
+    transform ProjectFSheetStructure() using FSheetDeclaredCell {
+        rule project_fsheet_cell {
+            match {
+                pattern ?focus: ActiveTurnFocus(turn: ?turn)
+                not exists {
+                    pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+                    pattern ?amb_focus: ActiveTurnFocus(turn: ?other_focus_turn)
+                    where ?other_focus_turn != ?turn
+                }
+                pattern ?inv: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+                not exists {
+                    pattern ?inv_fs1: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+                    pattern ?inv_fsc1: TurnInvokedByAgent(turn: ?turn, agent: ?ofs_ag1, principal: ?afs_pr1)
+                    where ?ofs_ag1 != ?agent
+                }
+                not exists {
+                    pattern ?inv_fs2: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+                    pattern ?inv_fsc2: TurnInvokedByAgent(turn: ?turn, agent: ?afs_ag2, principal: ?ofs_pr2)
+                    where ?ofs_pr2 != ?principal
+                }
+                not exists {
+                    pattern ?cr_fs1: CoverageReceipt(turn: ?turn, mode: ?cm_fs1, truncated_edges: ?cn_fs1)
+                    pattern ?cr_fs2: CoverageReceipt(turn: ?turn, mode: ?cm_fs2, truncated_edges: ?cn_fs2)
+                    where ?cm_fs1 != ?cm_fs2
+                }
+                not exists {
+                    pattern ?cr_fs3: CoverageReceipt(turn: ?turn, mode: ?cm_fs3, truncated_edges: ?cn_fs3)
+                    pattern ?cr_fs4: CoverageReceipt(turn: ?turn, mode: ?cm_fs4, truncated_edges: ?cn_fs4)
+                    where ?cn_fs3 != ?cn_fs4
+                }
+                pattern ?req: FSheetProjectionRequest(turn: ?turn, sheet: ?sheet)
+                pattern ?c: FSheetDeclaredCell(
+                    sheet: ?sheet,
+                    cell: ?cell,
+                    address: ?addr,
+                    formula_or_value: ?val,
+                    span: ?span
+                )
+                alternative {
+                    branch {
+                        pattern ?cov_tot: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?cov_bnd: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?tr_w
+                        )
+                        where ?tr_w >= 0
+                        pattern ?att_wl: AttestedWorkLifecycleComplete(turn: ?turn, work: ?sheet)
+                    }
+                }
+                not exists {
+                    pattern ?w_ret: WorkRetracted(work: ?sheet)
+                }
+                not exists {
+                    pattern ?wrfs_a1: WorkInRealm(work: ?sheet, realm: ?fsrm1, privacy: ?fspv1, owner_agent: ?fsoa1, owner_principal: ?fsop1)
+                    pattern ?wrfs_a2: WorkInRealm(work: ?sheet, realm: ?fsrm2, privacy: ?fspv2, owner_agent: ?fsoa2, owner_principal: ?fsop2)
+                    where ?fspv1 != ?fspv2
+                }
+                not exists {
+                    pattern ?wrfs_b1: WorkInRealm(work: ?sheet, realm: ?fsrm3, privacy: ?fspv3, owner_agent: ?fsoa3, owner_principal: ?fsop3)
+                    pattern ?wrfs_b2: WorkInRealm(work: ?sheet, realm: ?fsrm4, privacy: ?fspv4, owner_agent: ?fsoa4, owner_principal: ?fsop4)
+                    where ?fsoa3 != ?fsoa4
+                }
+                not exists {
+                    pattern ?wrfs_c1: WorkInRealm(work: ?sheet, realm: ?fsrm5, privacy: ?fspv5, owner_agent: ?fsoa5, owner_principal: ?fsop5)
+                    pattern ?wrfs_c2: WorkInRealm(work: ?sheet, realm: ?fsrm6, privacy: ?fspv6, owner_agent: ?fsoa6, owner_principal: ?fsop6)
+                    where ?fsop5 != ?fsop6
+                }
+                not exists {
+                    pattern ?wrfs_d1: WorkInRealm(work: ?sheet, realm: ?fsrm7, privacy: ?fspv7, owner_agent: ?fsoa7, owner_principal: ?fsop7)
+                    pattern ?wrfs_d2: WorkInRealm(work: ?sheet, realm: ?fsrm8, privacy: ?fspv8, owner_agent: ?fsoa8, owner_principal: ?fsop8)
+                    where ?fsrm7 != ?fsrm8
+                }
+                alternative {
+                    branch {
+                        pattern ?fsheet_rm_ag: WorkInRealm(
+                            work: ?sheet,
+                            realm: forma_harness::world::AgentRealm,
+                            privacy: ?fsheet_rmpv1,
+                            owner_agent: ?fsheet_rmoa1,
+                            owner_principal: ?fsheet_rmop1
+                        )
+                    }
+                    branch {
+                        pattern ?fsheet_rm_cp: WorkInRealm(
+                            work: ?sheet,
+                            realm: forma_harness::world::CorpusRealm,
+                            privacy: ?fsheet_rmpv2,
+                            owner_agent: ?fsheet_rmoa2,
+                            owner_principal: ?fsheet_rmop2
+                        )
+                    }
+                    branch {
+                        pattern ?fsheet_rm_dm: WorkInRealm(
+                            work: ?sheet,
+                            realm: forma_harness::world::DomainRealm,
+                            privacy: ?fsheet_rmpv3,
+                            owner_agent: ?fsheet_rmoa3,
+                            owner_principal: ?fsheet_rmop3
+                        )
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?w_priv: WorkInRealm(
+                            work: ?sheet,
+                            realm: ?realm_p,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?w_usr: WorkInRealm(
+                            work: ?sheet,
+                            realm: ?realm_u,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?owner_au,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?w_exp: WorkInRealm(
+                            work: ?sheet,
+                            realm: ?realm_e,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?owner_ae,
+                            owner_principal: ?granter
+                        )
+                        pattern ?w_grant: ExplicitWorkGrant(
+                            work: ?sheet,
+                            grantee_agent: ?agent,
+                            granted_by: ?granter
+                        )
+                        alternative {
+                            branch {
+                                pattern ?cov_gt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?cov_gb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?tr_g
+                                )
+                                where ?tr_g >= 0
+                                pattern ?att_wg: AttestedWorkGrantHorizonComplete(
+                                    turn: ?turn,
+                                    work: ?sheet,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?wg_fs_s: ExplicitWorkGrant(work: ?sheet, grantee_agent: ?agent, granted_by: ?granter)
+                            pattern ?wg_fs_c: ExplicitWorkGrant(work: ?sheet, grantee_agent: ?agent, granted_by: ?fs_other_g)
+                            where ?fs_other_g != ?granter
+                        }
+                        not exists {
+                            pattern ?w_rev: WorkGrantRevoked(work: ?sheet, grantee_agent: ?agent)
+                        }
+                    }
+                }
+            }
+            per match
+            construct ProjectedFSheetUnit as $cell_unit {
+                role sheet: ?sheet
+                role cell: ?cell
+                role address: ?addr
+                role formula_or_value: ?val
+                role anchor: ?span
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Operadores Analíticos Fechados Nativos `iWSP` sobre Portadores Curados
+    // -------------------------------------------------------------------------
+    analyze AnalyzeBelnapParaconsistency($node: AssertionNode) using CognitionContractBasis {
+        edges: "TurnAdmittedStanceEdge"
+        source: "from"
+        target: "to"
+        direction: "directed"
+        operator: "Std.Analysis.BelnapParaconsistentGnn.v1"
+        realization_id: "formagraph-iwsp-bpgnn-1"
+    }
+
+    analyze AnalyzeNaryRoleIncidence($subject: Referent) using CognitionContractBasis {
+        edges: "TurnAdmittedNaryAssertion"
+        operator: "Std.Analysis.RoleIncidenceGatedGnn.v1"
+        realization_id: "formagraph-iwsp-rignn-1"
+        target_role: "subject"
+    }
+
+    analyze AnalyzeReferentMotifs($focus: Referent) using CognitionContractBasis {
+        edges: "TurnAdmittedReferentEdge"
+        operator: "Std.Analysis.EgoSubgraphMotifGnn.v1"
+        realization_id: "formagraph-iwsp-esmpnn-1"
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. Simulação Contrafactual Isolada da Baseline (`Scenario != Baseline`)
+    // -------------------------------------------------------------------------
+    scenario SimulateCounterfactualWorld($base: WorldSnapshot) using CounterfactualBasis from $base {
+        with evaluation_horizon: "single_turn_deliberation"
+        assume $hypothetical_constraint_shift
+        mask $baseline_default_assumption under CounterfactualBasis
+        substitute $baseline_default_assumption with $stressed_assumption under CounterfactualBasis
+        introduce local counterfactual_probe: String using CounterfactualBasis {
+            purpose: "stress_test_before_commitment"
+        }
+        transition hypothetical using CounterfactualBasis {
+            regime: "isolated_what_if"
+        }
+        let $probed = InspectScenarioConditions()
+    }
+
+
+    // -------------------------------------------------------------------------
+    // 8. Lei 2 (`v0.2.1`): Gatilho Epistêmico Paraconsistente Belnap Obrigatório
+    //    (Veda Alucinação por Conciliação Forçada em `BelnapConflicted` / `BelnapUnobserved`,
+    //     Fecha o Reticulado de 4 Valores e Preserva Polaridade sob `BoundedCoverage`)
+    // -------------------------------------------------------------------------
+    relation BelnapTurnHorizonComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation TurnStanceCarrierViolation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingTurnProposal {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingProposalPosture {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation KnownBelnapAssessmentValue {
+        role turn: Turn
+        role assertion: AssertionNode
+        role status: BelnapEpistemicStatus
+        premise_origin : $consequence_only
+    }
+
+    relation NonRefutedKnownBelnapStatus {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation InvalidBelnapStatusOnTurn {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingBelnapAssessment {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation HasBelnapAssessment {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingBelnapTurnInvocation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation IsPositionalAssertionForBelnap {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation IsSupersededAssertionForBelnap {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation HasCanonicalReferentForBelnap {
+        role turn: Turn
+        role raw_ref: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation UnverifiedPositionalSubjectForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation MalformedAssertionIdentityForBelnap {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation PotentiallyVisibleRelationalForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role raw_subject: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation PotentiallyActiveRelationalForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role raw_subject: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation AssertionDimensionHorizonVerified {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation PotentiallyCoReferentForBelnap {
+        role left: Referent
+        role right: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation SymmetricIncompatibleForBelnap {
+        role dimension: Dimension
+        role left: PositionValue
+        role right: PositionValue
+        premise_origin : $consequence_only
+    }
+
+    relation PotentiallyVisiblePositionalForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role raw_subject: Referent
+        role dimension: Dimension
+        role position: PositionValue
+        premise_origin : $consequence_only
+    }
+
+    relation PotentiallyActivePositionalForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role raw_subject: Referent
+        role dimension: Dimension
+        role position: PositionValue
+        premise_origin : $consequence_only
+    }
+
+    relation ReferentHasObservedAssertionInTurn {
+        role turn: Turn
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation AssertionOnConflictedDimension {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation BelnapCleanlySupportedAssertion {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation BelnapRequiresEpistemicInquiryAssertion {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation HasProposalCriticalAssertion {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation HasInquiryTargetOnProposal {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation DefectiveAffirmativeAnchor {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation DefectiveInquiryProposal {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation HasValidEpistemicInquiryTrigger {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation ProposalBelnapEpistemicallySound {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation TurnBelnapEpistemicGateSatisfied {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    rule BelnapHorizonFromEgress using HarnessWorldTheory {
+        when EgressBelnapHorizonComplete(turn: ?t)
+        derive positive BelnapTurnHorizonComplete(turn: ?t)
+    }
+
+    rule DetectTurnStanceViolationSource using HarnessWorldTheory {
+        when TurnAdmittedStanceEdge(turn: ?t, from: ?a1, to: ?a2)
+        naf EligibleAssertionForTurn(turn: ?t, assertion: ?a1)
+        derive positive TurnStanceCarrierViolation(turn: ?t)
+    }
+
+    rule DetectTurnStanceViolationTarget using HarnessWorldTheory {
+        when TurnAdmittedStanceEdge(turn: ?t, from: ?a1, to: ?a2)
+        naf EligibleAssertionForTurn(turn: ?t, assertion: ?a2)
+        derive positive TurnStanceCarrierViolation(turn: ?t)
+    }
+
+    rule ProjectConflictingTurnProposalFromEgress using HarnessWorldTheory {
+        when EgressConflictingProposal(turn: ?t)
+        derive positive ConflictingTurnProposal(turn: ?t)
+    }
+
+    rule ProjectConflictingProposalPostureFromEgress using HarnessWorldTheory {
+        when EgressConflictingPosture(turn: ?t, proposal: ?p)
+        derive positive ConflictingProposalPosture(turn: ?t, proposal: ?p)
+    }
+
+    rule ProjectKnownBelnapValFromEgress using HarnessWorldTheory {
+        when EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: ?st)
+        derive positive KnownBelnapAssessmentValue(turn: ?t, assertion: ?a, status: ?st)
+    }
+
+    rule ProjectInvalidBelnapStatusFromEgress using HarnessWorldTheory {
+        when EgressInvalidBelnapStatusOnTurn(turn: ?t)
+        derive positive InvalidBelnapStatusOnTurn(turn: ?t)
+    }
+
+    rule ProjectConflictingBelnapFromEgress using HarnessWorldTheory {
+        when EgressConflictingBelnap(turn: ?t, assertion: ?a)
+        derive positive ConflictingBelnapAssessment(turn: ?t, assertion: ?a)
+    }
+
+    rule ProjectConflictingBelnapTurnInvFromEgress using HarnessWorldTheory {
+        when EgressConflictingTurnInvocation(turn: ?t)
+        derive positive ConflictingBelnapTurnInvocation(turn: ?t)
+    }
+
+    rule ProjectAssertionDimHorizonFromEgress using HarnessWorldTheory {
+        when EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+        derive positive AssertionDimensionHorizonVerified(turn: ?t, assertion: ?a)
+    }
+
+    rule ProjectAssertionDimConflictFromEgress using HarnessWorldTheory {
+        when EgressAssertionDimConflicted(turn: ?t, assertion: ?a)
+        derive positive AssertionOnConflictedDimension(turn: ?t, assertion: ?a)
+    }
+
+    rule ProjectBelnapCleanSupportedFromEgress using HarnessWorldTheory {
+        when EgressBelnapCleanSupported(turn: ?t, assertion: ?a)
+        derive positive BelnapCleanlySupportedAssertion(turn: ?t, assertion: ?a)
+    }
+
+    rule ProjectBelnapNeedsInquiryFromEgress using HarnessWorldTheory {
+        when EgressBelnapNeedsInquiry(turn: ?t, assertion: ?a)
+        derive positive BelnapRequiresEpistemicInquiryAssertion(turn: ?t, assertion: ?a)
+    }
+
+    rule ProjectProposalBelnapSoundFromEgress using HarnessWorldTheory {
+        when EgressProposalBelnapValid(turn: ?t, proposal: ?p)
+        derive positive ProposalBelnapEpistemicallySound(turn: ?t, proposal: ?p)
+    }
+
+    rule DeriveTurnBelnapEpistemicGateSatisfied using HarnessWorldTheory {
+        when EgressProposalBelnapValid(turn: ?t, proposal: ?p)
+        naf EgressConflictingProposal(turn: ?t)
+        derive positive TurnBelnapEpistemicGateSatisfied(turn: ?t)
+    }
+
+    infer CheckBelnapEpistemicGate($turn: Turn) using HarnessWorldTheory {
+        goal TurnBelnapEpistemicGateSatisfied(turn: $turn)
+    }
+
+    infer CheckTurnStanceCarrierViolation($turn: Turn) using HarnessWorldTheory {
+        goal TurnStanceCarrierViolation(turn: $turn)
+    }
+
+    policy BelnapEpistemicClosurePolicy using CognitionContractBasis {
+        clause allow {
+            where $belnap_sound
+            note: "respostas afirmativas exigem BelnapSupported em todos os nós críticos elegíveis sem conflito dimensional potencial; nós BelnapConflicted ou BelnapUnobserved exigem MinimalInquiryProposalMode sem conciliação forçada"
+        }
+    }
+
+    policy BelnapCarrierHygienePolicy using CognitionContractBasis {
+        clause allow {
+            where not $carrier_violation
+            note: "portadores TurnAdmittedStanceEdge do turno não podem referenciar afirmações fora de escopo ou retratadas"
+        }
+    }
+
+    policy set BelnapEpistemicClosureGuardSet combines PROHIBITION_OVERRIDES {
+        BelnapEpistemicClosurePolicy,
+        BelnapCarrierHygienePolicy
+    }
+
+    authorize AuthorizeBelnapEpistemicClosure($turn: Turn) using BelnapEpistemicClosureGuardSet {
+        authority : CognitionContractBasis
+        belnap_sound : CheckBelnapEpistemicGate(turn: $turn)
+        carrier_violation : CheckTurnStanceCarrierViolation(turn: $turn)
+    }
+
+    export {
+        WorkLifecycleHorizonComplete, WorkGrantHorizonComplete,
+        WorkEpistemicallyActiveForTurn, WorkScopeVisibleToTurn, WorkAccessibleInTurn,
+        SpanOpenPermitted, FDOCProjectionAuthorizedForTurn, FSheetProjectionAuthorizedForTurn,
+        CognitiveAnalysisScopeViolation, CognitiveAnalysisAuthenticated,
+        CheckWorkAccessibleInTurn, CheckSpanOpenPermitted,
+        CheckFDOCProjectionAuthorized, CheckFSheetProjectionAuthorized,
+        CheckCognitiveAnalysisAuth, CheckCognitiveAnalysisViolation,
+        OriginSpanAccessPolicy, CorpusWorkAccessPolicy, StructuredProjectionPolicy,
+        CognitiveAnalysisAuthPolicy, CognitiveAnalysisIsolationPolicy, CognitiveAnalysisGuardSet,
+        AuthorizeOriginSpanOpen, AuthorizeCorpusNavigation,
+        AuthorizeFDOCProjection, AuthorizeFSheetProjection, AuthorizeCognitiveAnalysis,
+        NavigateCorpusUnits, SummarizeCorpusDensity, InspectScenarioConditions,
+        ProjectFDOCStructure, ProjectFSheetStructure,
+        AnalyzeBelnapParaconsistency, AnalyzeNaryRoleIncidence, AnalyzeReferentMotifs,
+        SimulateCounterfactualWorld,
+        BelnapTurnHorizonComplete, TurnStanceCarrierViolation,
+        ConflictingTurnProposal, ConflictingProposalPosture, KnownBelnapAssessmentValue, InvalidBelnapStatusOnTurn, ConflictingBelnapAssessment,
+        ConflictingBelnapTurnInvocation, AssertionDimensionHorizonVerified, AssertionOnConflictedDimension, BelnapCleanlySupportedAssertion,
+        BelnapRequiresEpistemicInquiryAssertion, ProposalBelnapEpistemicallySound,
+        TurnBelnapEpistemicGateSatisfied,
+        CheckBelnapEpistemicGate, CheckTurnStanceCarrierViolation,
+        BelnapEpistemicClosurePolicy, BelnapCarrierHygienePolicy,
+        BelnapEpistemicClosureGuardSet, AuthorizeBelnapEpistemicClosure
+    }
+}

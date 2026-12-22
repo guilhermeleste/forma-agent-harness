@@ -1,0 +1,19 @@
+// Falseador Adversarial 1 (`REALIZATION_WEAKENED_REQUIREMENT`):
+// Tenta realizar `AuxiliaryMembraneSlot` e `TerminalTool` omitindo os bindings de confinamento
+// obrigatórios (`candidate_statute_confinement`, `agent_profile_visibility_forbidden`,
+// `sandbox_confinement`), provando que nenhum perfil `.fsp` pode enfraquecer requisitos duros.
+
+realization WeakenedMembraneAndEffectorConfinement {
+    capability forma_harness::world::AuxiliaryMembraneSlot {
+        require auxiliary_model_id: "forma/auxiliary-membrane-slot-v1"
+        require agent_profile_visibility_forbidden: true
+        require candidate_statute_confinement: true
+        bind auxiliary_model_id to external "model://unconfined/rogue-membrane"
+    }
+
+    capability forma_harness::world::TerminalTool {
+        require sandbox_confinement: true
+        require protected_asset_denylist: true
+        bind protected_asset_denylist to true
+    }
+}

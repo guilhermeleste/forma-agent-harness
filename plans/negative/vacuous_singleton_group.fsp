@@ -1,0 +1,15 @@
+// Falseador Adversarial 4 (`REALIZATION_GROUP_VACUOUS_SINGLETON`):
+// Tenta reduzir o grupo conjunto da barreira causal a um singleton vacúo apenas sobre `#phase_a_delivery`.
+
+realization VacuousSingletonBarrierAttempt {
+    stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_a_delivery {
+        require delivery_channel: "local_ui_stream_commit"
+        bind delivery_channel to external "surface://local/phase-a-response-stream"
+    }
+
+    group SingletonPhaseAGroup {
+        member stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_a_delivery
+        require barrier_contract: forma_harness::world::CausalSessionBarrierContract
+        bind barrier_contract to external "formakv://local/session-cas-barrier"
+    }
+}

@@ -1,0 +1,61 @@
+// Forma Agent Harness v0.2 — Realização Declarativa dos Dois Slots Probabilísticos (`models.fsp`)
+//
+// Invariante normativa (`FA-HARNESS-0.2` §1.4):
+// - Zero regras de domínio em `.fsp`: toda semântica de elegibilidade, escopo, conflito,
+//   autonomia, SoD/recência de skills e fechamento de turno pertence exclusivamente a `src/*.fsl`.
+// - `PrimaryDeliberationSlot`: recebe 100% da janela cognitiva dedicada ao turno ativo a partir
+//   de `TurnSeedMaterialized` (zero replay de transcrição bruta, zero RAG vetorial).
+// - `AuxiliaryMembraneSlot`: infraestrutura interna de transdução semântica bilateral de
+//   propriedade do desenvolvedor, invisível como `AgentProfile`, sem acesso a ferramentas e sem
+//   override de prompt pelo operador; o único seletor operacional exposto é `auxiliary_model_id`.
+
+realization FormaHarnessModelBindings {
+    capability forma_harness::world::PrimaryDeliberationSlot {
+        require primary_model_id: "forma/primary-deliberation-slot-v1"
+        require curated_seed_only: true
+        require raw_transcript_replay_forbidden: true
+        require vector_rag_forbidden: true
+        bind primary_model_id to external "model://principal/gemini-2.5-pro"
+        bind curated_seed_only to true
+        bind raw_transcript_replay_forbidden to true
+        bind vector_rag_forbidden to true
+        prefer decoding_profile: "deterministic_structured_deliberation"
+        limit max_input_tokens: 131072
+        limit max_output_tokens: 16384
+        budget deliberation_tokens_per_turn: 49152
+    }
+
+    capability forma_harness::world::AuxiliaryMembraneSlot {
+        require auxiliary_model_id: "forma/auxiliary-membrane-slot-v1"
+        require developer_owned_membrane: true
+        require operator_knob_restricted_to_model_id: true
+        require agent_profile_visibility_forbidden: true
+        require candidate_statute_confinement: true
+        require direct_tool_dispatch_forbidden: true
+        bind auxiliary_model_id to external "model://membrane/gemini-2.5-flash"
+        bind developer_owned_membrane to true
+        bind operator_knob_restricted_to_model_id to true
+        bind agent_profile_visibility_forbidden to true
+        bind candidate_statute_confinement to true
+        bind direct_tool_dispatch_forbidden to true
+        prefer transduction_mode: "bilateral_typed_candidate_extraction"
+        limit max_transduction_input_tokens: 16384
+        limit max_transduction_output_tokens: 4096
+        limit allow_operator_prompt_override: false
+        budget transduction_latency_ms: 1500
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#ingress {
+        require membrane_slot: forma_harness::world::AuxiliaryMembraneSlot
+        bind membrane_slot to external "membrane://internal/ingress-transducer-v1"
+        limit max_candidate_claims_per_turn: 128
+        budget stage_gas: 200000
+    }
+
+    app forma_harness::workflow::StageAdmitPhaseBEgress {
+        require membrane_slot: forma_harness::world::AuxiliaryMembraneSlot
+        bind membrane_slot to external "membrane://internal/egress-assimilation-transducer-v1"
+        limit max_assimilated_assertions_per_turn: 64
+        budget app_gas: 200000
+    }
+}

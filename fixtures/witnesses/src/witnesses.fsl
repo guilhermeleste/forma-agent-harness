@@ -1,0 +1,378 @@
+/// Testemunhas multi-documento e adversariais para `CorpusRealm`, vinculação estrita de
+/// `transform` estrutural (`FDOC`/`FSheet` na presença simultânea de múltiplos documentos),
+/// ciclo de vida explícito (`adopt`/`retract`/`supersede`), `scenario` contrafactual isolado
+/// e propagação paraconsistente `iWSP` Belnap sobre portador curado (`forma_harness::witnesses`).
+module forma_harness::witnesses {
+    import forma_harness::world
+    import forma_harness::world {
+        CognitionContractBasis,
+        AssertionNode,
+        WorldSnapshot,
+        FDOCWork,
+        FSheetWork,
+        BookWork,
+        ResolvesTo,
+        WorkInRealm,
+        ExplicitWorkGrant,
+        WorkGrantRevoked,
+        WorkContainsUnit,
+        UnitContainsSubunit,
+        UnitAnchoredAt,
+        FDOCDeclaredBlock,
+        FSheetDeclaredCell,
+        TurnAdmittedStanceEdge,
+        TurnSnapshotAuthorized,
+        ScenarioCondition
+    }
+    import forma_harness::cognition {
+        NavigateCorpusUnits,
+        SummarizeCorpusDensity,
+        ProjectFDOCStructure,
+        ProjectFSheetStructure,
+        SimulateCounterfactualWorld
+    }
+
+    content BaselineWorld : WorldSnapshot
+
+    // Três documentos FDOC simultâneos no mesmo mundo:
+    // 1. SpecFDOC: UserShared de $principal_guilherme (2 blocos) -> alvo solicitado em c1;
+    // 2. RoadmapFDOC: UserShared de $principal_guilherme (3 blocos) -> permitido, porém NÃO solicitado;
+    // 3. RivalPrivateFDOC: AgentPrivate de $agent_other (2 blocos) -> proibido para $agent_main!
+    content SpecFDOC : FDOCWork
+    content RoadmapFDOC : FDOCWork
+    content RivalPrivateFDOC : FDOCWork
+
+    // Três planilhas FSheet simultâneas no mesmo mundo:
+    // 1. BudgetFSheet: UserShared de $principal_guilherme (2 células) -> alvo solicitado em c2;
+    // 2. PayrollFSheet: UserShared de $principal_guilherme (3 células) -> permitida, NÃO solicitada;
+    // 3. RevokedPartnerFSheet: ExplicitlyShared com concessão revogada (2 células) -> proibida!
+    content BudgetFSheet : FSheetWork
+    content PayrollFSheet : FSheetWork
+    content RevokedPartnerFSheet : FSheetWork
+
+    // Três livros BookWork simultâneos em CorpusRealm:
+    // 1. ArchitectureBook: UserShared de $principal_guilherme (2 capítulos + hierarquia 2 saltos);
+    // 2. ForeignTenantBook: UserShared de $principal_foreign (4 capítulos) -> isolado;
+    // 3. OtherAgentDiaryBook: AgentPrivate de $agent_other (3 capítulos) -> isolado!
+    content ArchitectureBook : BookWork
+    content ForeignTenantBook : BookWork
+    content OtherAgentDiaryBook : BookWork
+
+    // -------------------------------------------------------------------------
+    // 1. Ciclo de Vida Explícito de Claims (`assert`, `adopt`, `retract`, `supersede`)
+    // -------------------------------------------------------------------------
+    assert claim m_ana_candidate : ResolvesTo(
+        mention: $m_turn1_irma_ana,
+        referent: $ref_ana_v1
+    ) {
+        by : $membrane_transducer
+        recorded_at : $t_turn1
+    }
+
+    adopt claim m_ana_candidate as m_ana_adopted {
+        by : $harness_gate
+        based_on : $turn1_context
+        recorded_at : $t_turn1_commit
+    }
+
+    assert claim m_ana_refined : ResolvesTo(
+        mention: $m_turn1_irma_ana,
+        referent: $ref_ana_almeida
+    ) {
+        by : $operator_clarification
+        based_on : $turn12_full_name
+        recorded_at : $t_turn12
+    }
+
+    supersede claim m_ana_candidate with m_ana_refined {
+        by : $harness_gate
+        based_on : $turn12_full_name
+        recorded_at : $t_turn12
+    }
+
+    assert claim m_wrong_guess : ResolvesTo(
+        mention: $m_turn3_ambiguous,
+        referent: $ref_wrong
+    ) {
+        by : $membrane_transducer
+        recorded_at : $t_turn3
+    }
+
+    retract claim m_wrong_guess {
+        by : $operator_correction
+        based_on : $correction_evidence
+        recorded_at : $t_turn4
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Múltiplos Documentos `FDOC` Simultâneos (Prova de Vinculação e Escopo)
+    // -------------------------------------------------------------------------
+    assert claim spec_fdoc_realm : WorkInRealm(
+        work: forma_harness::witnesses::SpecFDOC,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::UserShared,
+        owner_agent: $agent_main,
+        owner_principal: $principal_guilherme
+    ) { by : $corpus_ingestor }
+
+    assert claim roadmap_fdoc_realm : WorkInRealm(
+        work: forma_harness::witnesses::RoadmapFDOC,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::UserShared,
+        owner_agent: $agent_main,
+        owner_principal: $principal_guilherme
+    ) { by : $corpus_ingestor }
+
+    assert claim rival_fdoc_realm : WorkInRealm(
+        work: forma_harness::witnesses::RivalPrivateFDOC,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::AgentPrivate,
+        owner_agent: $agent_other,
+        owner_principal: $principal_guilherme
+    ) { by : $corpus_ingestor }
+
+    // 2 blocos em SpecFDOC
+    assert claim fdoc_b1 : FDOCDeclaredBlock(
+        doc: forma_harness::witnesses::SpecFDOC,
+        block: $blk_intro,
+        heading: "1. Arquitetura Semântica",
+        span: $span_fdoc_1
+    ) { by : $fdoc_parser }
+
+    assert claim fdoc_b2 : FDOCDeclaredBlock(
+        doc: forma_harness::witnesses::SpecFDOC,
+        block: $blk_invariants,
+        heading: "2. Invariantes Determinísticas",
+        span: $span_fdoc_2
+    ) { by : $fdoc_parser }
+
+    // 3 blocos em RoadmapFDOC (NÃO devem ser projetados quando apenas SpecFDOC é solicitado!)
+    assert claim roadmap_b1 : FDOCDeclaredBlock(
+        doc: forma_harness::witnesses::RoadmapFDOC,
+        block: $blk_rm_1,
+        heading: "Fase 1",
+        span: $span_rm_1
+    ) { by : $fdoc_parser }
+
+    assert claim roadmap_b2 : FDOCDeclaredBlock(
+        doc: forma_harness::witnesses::RoadmapFDOC,
+        block: $blk_rm_2,
+        heading: "Fase 2",
+        span: $span_rm_2
+    ) { by : $fdoc_parser }
+
+    assert claim roadmap_b3 : FDOCDeclaredBlock(
+        doc: forma_harness::witnesses::RoadmapFDOC,
+        block: $blk_rm_3,
+        heading: "Fase 3",
+        span: $span_rm_3
+    ) { by : $fdoc_parser }
+
+    // 2 blocos em RivalPrivateFDOC (NÃO devem ser projetados nem se solicitados por $agent_main!)
+    assert claim rival_b1 : FDOCDeclaredBlock(
+        doc: forma_harness::witnesses::RivalPrivateFDOC,
+        block: $blk_priv_1,
+        heading: "Nota Privada Agente Outro 1",
+        span: $span_priv_1
+    ) { by : $fdoc_parser }
+
+    assert claim rival_b2 : FDOCDeclaredBlock(
+        doc: forma_harness::witnesses::RivalPrivateFDOC,
+        block: $blk_priv_2,
+        heading: "Nota Privada Agente Outro 2",
+        span: $span_priv_2
+    ) { by : $fdoc_parser }
+
+    // -------------------------------------------------------------------------
+    // 3. Múltiplas Planilhas `FSheet` Simultâneas (Prova de Vinculação e Escopo)
+    // -------------------------------------------------------------------------
+    assert claim budget_sheet_realm : WorkInRealm(
+        work: forma_harness::witnesses::BudgetFSheet,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::UserShared,
+        owner_agent: $agent_main,
+        owner_principal: $principal_guilherme
+    ) { by : $corpus_ingestor }
+
+    assert claim payroll_sheet_realm : WorkInRealm(
+        work: forma_harness::witnesses::PayrollFSheet,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::UserShared,
+        owner_agent: $agent_main,
+        owner_principal: $principal_guilherme
+    ) { by : $corpus_ingestor }
+
+    assert claim revoked_sheet_realm : WorkInRealm(
+        work: forma_harness::witnesses::RevokedPartnerFSheet,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::ExplicitlyShared,
+        owner_agent: $agent_partner,
+        owner_principal: $principal_partner
+    ) { by : $corpus_ingestor }
+
+    assert claim revoked_sheet_grant : ExplicitWorkGrant(
+        work: forma_harness::witnesses::RevokedPartnerFSheet,
+        grantee_agent: $agent_main,
+        granted_by: $principal_partner
+    ) { by : $principal_partner }
+
+    assert claim revoked_sheet_revocation : WorkGrantRevoked(
+        work: forma_harness::witnesses::RevokedPartnerFSheet,
+        grantee_agent: $agent_main
+    ) { by : $principal_partner }
+
+    // 2 células em BudgetFSheet
+    assert claim fsheet_c1 : FSheetDeclaredCell(
+        sheet: forma_harness::witnesses::BudgetFSheet,
+        cell: $cell_a1,
+        address: "A1",
+        formula_or_value: "12500",
+        span: $span_sheet_a1
+    ) { by : $fsheet_parser }
+
+    assert claim fsheet_c2 : FSheetDeclaredCell(
+        sheet: forma_harness::witnesses::BudgetFSheet,
+        cell: $cell_b1,
+        address: "B1",
+        formula_or_value: "=SUM(A1:A10)",
+        span: $span_sheet_b1
+    ) { by : $fsheet_parser }
+
+    // 3 células em PayrollFSheet (permitida, porém NÃO solicitada em c2)
+    assert claim payroll_c1 : FSheetDeclaredCell(
+        sheet: forma_harness::witnesses::PayrollFSheet,
+        cell: $cell_p1,
+        address: "A1",
+        formula_or_value: "98000",
+        span: $span_pay_1
+    ) { by : $fsheet_parser }
+
+    assert claim payroll_c2 : FSheetDeclaredCell(
+        sheet: forma_harness::witnesses::PayrollFSheet,
+        cell: $cell_p2,
+        address: "A2",
+        formula_or_value: "104000",
+        span: $span_pay_2
+    ) { by : $fsheet_parser }
+
+    assert claim payroll_c3 : FSheetDeclaredCell(
+        sheet: forma_harness::witnesses::PayrollFSheet,
+        cell: $cell_p3,
+        address: "B1",
+        formula_or_value: "=A1+A2",
+        span: $span_pay_3
+    ) { by : $fsheet_parser }
+
+    // 2 células em RevokedPartnerFSheet (concessão revogada -> bloqueada mesmo se solicitada!)
+    assert claim partner_c1 : FSheetDeclaredCell(
+        sheet: forma_harness::witnesses::RevokedPartnerFSheet,
+        cell: $cell_rp1,
+        address: "C1",
+        formula_or_value: "CONFIDENCIAL",
+        span: $span_rp_1
+    ) { by : $fsheet_parser }
+
+    assert claim partner_c2 : FSheetDeclaredCell(
+        sheet: forma_harness::witnesses::RevokedPartnerFSheet,
+        cell: $cell_rp2,
+        address: "C2",
+        formula_or_value: "REVOGADO",
+        span: $span_rp_2
+    ) { by : $fsheet_parser }
+
+    // -------------------------------------------------------------------------
+    // 4. Obras de Corpus Simultâneas (Prova de Isolamento em Navegação/Densidade)
+    // -------------------------------------------------------------------------
+    assert claim book_realm : WorkInRealm(
+        work: forma_harness::witnesses::ArchitectureBook,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::UserShared,
+        owner_agent: $agent_main,
+        owner_principal: $principal_guilherme
+    ) { by : $corpus_ingestor }
+
+    assert claim book_ch1 : WorkContainsUnit(container: forma_harness::witnesses::ArchitectureBook, unit: $ch1) { by : $corpus_ingestor }
+    assert claim book_ch2 : WorkContainsUnit(container: forma_harness::witnesses::ArchitectureBook, unit: $ch2) { by : $corpus_ingestor }
+    assert claim ch1_sec1 : UnitContainsSubunit(parent_unit: $ch1, child_unit: $sec1_1) { by : $corpus_ingestor }
+    assert claim sec1_prop1 : UnitContainsSubunit(parent_unit: $sec1_1, child_unit: $prop1_1_1) { by : $corpus_ingestor }
+    assert claim ch1_span : UnitAnchoredAt(unit: $ch1, span: $span_book_ch1) { by : $corpus_ingestor }
+    assert claim prop1_span : UnitAnchoredAt(unit: $prop1_1_1, span: $span_book_prop1) { by : $corpus_ingestor }
+
+    // Obra de outro Principal (NÃO deve aparecer em NavigateCorpusUnits nem SummarizeCorpusDensity!)
+    assert claim foreign_book_realm : WorkInRealm(
+        work: forma_harness::witnesses::ForeignTenantBook,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::UserShared,
+        owner_agent: $agent_foreign,
+        owner_principal: $principal_foreign
+    ) { by : $corpus_ingestor }
+
+    assert claim fb_ch1 : WorkContainsUnit(container: forma_harness::witnesses::ForeignTenantBook, unit: $f_ch1) { by : $corpus_ingestor }
+    assert claim fb_sec1 : UnitContainsSubunit(parent_unit: $f_ch1, child_unit: $f_sec1) { by : $corpus_ingestor }
+    assert claim fb_span : UnitAnchoredAt(unit: $f_sec1, span: $span_foreign_sec1) { by : $corpus_ingestor }
+
+    // Obra AgentPrivate de $agent_other sob o MESMO $principal_guilherme (NÃO deve vazar para $agent_main!)
+    assert claim private_diary_realm : WorkInRealm(
+        work: forma_harness::witnesses::OtherAgentDiaryBook,
+        realm: forma_harness::world::CorpusRealm,
+        privacy: forma_harness::world::AgentPrivate,
+        owner_agent: $agent_other,
+        owner_principal: $principal_guilherme
+    ) { by : $corpus_ingestor }
+
+    assert claim pd_ch1 : WorkContainsUnit(container: forma_harness::witnesses::OtherAgentDiaryBook, unit: $pd_ch1_u) { by : $corpus_ingestor }
+    assert claim pd_sec1 : UnitContainsSubunit(parent_unit: $pd_ch1_u, child_unit: $pd_sec1_u) { by : $corpus_ingestor }
+    assert claim pd_span : UnitAnchoredAt(unit: $pd_sec1_u, span: $span_private_diary) { by : $corpus_ingestor }
+
+    assert claim baseline_snap_auth : TurnSnapshotAuthorized(
+        turn: $turn_corpus,
+        world: forma_harness::witnesses::BaselineWorld
+    ) { by : $harness_kernel }
+
+    assert claim baseline_cond : ScenarioCondition(
+        turn: $turn_corpus,
+        world: forma_harness::witnesses::BaselineWorld,
+        label: "baseline_steady_state"
+    ) { by : $harness_kernel }
+
+    // -------------------------------------------------------------------------
+    // 5. Rede Epistêmica Paraconsistente sobre Portador Curado (`TurnAdmittedStanceEdge`)
+    //    Ordem dos 9 nós: [U0, U1, SRC, CH1, DEF, ROOT, CORR, ADV, TARGET]
+    //    -> TARGET recebe suporte igual e refutação igual -> `conflicted` (3.0)!
+    // -------------------------------------------------------------------------
+    assert claim st0 : TurnAdmittedStanceEdge(turn: $turn_corpus, from: $U0, to: $U1) { by : $audit }
+    assert claim st1 : TurnAdmittedStanceEdge(turn: $turn_corpus, from: $SRC, to: $CH1) { by : $audit }
+    assert claim st2 : TurnAdmittedStanceEdge(turn: $turn_corpus, from: $CH1, to: $DEF) { by : $audit }
+    assert claim st3 : TurnAdmittedStanceEdge(turn: $turn_corpus, from: $ROOT, to: $CORR) { by : $audit }
+    assert claim st4 : TurnAdmittedStanceEdge(turn: $turn_corpus, from: $ROOT, to: $ADV) { by : $audit }
+    assert claim st5 : TurnAdmittedStanceEdge(turn: $turn_corpus, from: $CORR, to: $TARGET) { by : $audit }
+    assert claim st6 : TurnAdmittedStanceEdge(turn: $turn_corpus, from: $ADV, to: $TARGET) { by : $audit }
+
+    analyze WitnessBelnapStance($node: AssertionNode) using CognitionContractBasis {
+        edges: "TurnAdmittedStanceEdge"
+        source: "from"
+        target: "to"
+        direction: "directed"
+        operator: "Std.Analysis.BelnapParaconsistentGnn.v1"
+        realization_id: "formagraph-iwsp-bpgnn-1"
+        features: [
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0],
+            [1.5, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [2.0, 0.0, 1.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0]
+        ]
+    }
+
+    export {
+        BaselineWorld,
+        SpecFDOC, RoadmapFDOC, RivalPrivateFDOC,
+        BudgetFSheet, PayrollFSheet, RevokedPartnerFSheet,
+        ArchitectureBook, ForeignTenantBook, OtherAgentDiaryBook,
+        WitnessBelnapStance
+    }
+}

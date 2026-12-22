@@ -1,0 +1,11 @@
+format = 1
+
+[package]
+reference = "forma.agent.harness.witnesses"
+version = "0.2.0"
+source-roots = ["src"]
+test-source-roots = []
+
+[dependencies.harness]
+package = "forma.agent.harness"
+workspace = true

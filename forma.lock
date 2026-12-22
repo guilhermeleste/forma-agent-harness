@@ -1,0 +1,21 @@
+format = 1
+manifest-semantic-digest = "sha256:d404a05cadfb7b83af97ce6ca799613f6f18ad229d7686f0ad6a1afe873ffbe8"
+resolution-digest = "sha256:61f69068e5e37c66e52cb571a20b22ad4120062df8fd8e2b06a630db441a299d"
+semantic-basis = "f5caea8468abd391f2a6736d8c639b30d1f908a2"
+stdlib-provider-digest = "sha256:7c086881d332d57a94136af6c326b1383189d6531c38d700740e78f2ca24e4cc"
+
+[[package]]
+reference = "forma.agent.harness"
+version = "0.3.0"
+provider-kind = "workspace"
+
+[[package]]
+reference = "forma.agent.harness.witnesses"
+version = "0.2.0"
+provider-kind = "workspace"
+
+[[package.dependencies]]
+alias = "harness"
+package = "forma.agent.harness"
+version = "0.3.0"
+provider-kind = "workspace"

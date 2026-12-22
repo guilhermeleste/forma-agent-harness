@@ -1,0 +1,681 @@
+/// Forma Agent Harness — Orquestração Cognitiva Determinística de Turno
+/// (`forma_harness::workflow`).
+///
+/// Governa o ciclo completo do turno em `composition` produtiva com:
+/// 1. Unicidade estrita de `ActiveTurnFocus` (`UniqueActiveTurnFocus` — `NB1`);
+/// 2. Encadeamento cumulativo de pré-condições de estágio (`R2-B7`): falha em `preflight`,
+///    `ingress`, `seed_context`, `operation_gate` ou `criterion_gate` propaga negação
+///    determinística e bloqueia `phase_a_delivery`, `phase_b_egress` e `learning_triage`
+///    como `NOT_REACHED`.
+module forma_harness::workflow {
+    import forma_harness::world {
+        HarnessWorldTheory,
+        HarnessGovernanceBasis,
+        TransductionContractBasis,
+        ContextCurationBasis,
+        CausalSessionBarrierContract,
+        CognitionContractBasis,
+        CounterfactualBasis,
+        String,
+        AgentProfile,
+        Turn,
+        WorldSnapshot,
+        ToolInvocation,
+        Referent,
+        Dimension,
+        ActiveTurnFocus,
+        ActiveToolCallFocus,
+        TurnInvokedByAgent,
+        CoverageReceipt,
+        TurnSnapshotAuthorized,
+        ScenarioCondition,
+        ToolCatalogEntry,
+        ToolInvocationRequested,
+        TurnResponseProposed,
+        ResponseGroundedInTurn
+    }
+    import forma_harness::transduction {
+        TurnActionLedgerHorizonComplete,
+        TurnHasBlockingAmbiguity,
+        CausalSessionFenceReady,
+        IngressEnvelopeReady,
+        EgressAssimilationEligible,
+        CausalSessionBarrierPolicy,
+        IngressTransductionPolicy,
+        EgressAssimilationPolicy
+    }
+    import forma_harness::context {
+        ChannelIntegrityHorizonComplete,
+        TurnChannelContaminated,
+        TurnSeedEligible,
+        ActiveDimensionConflict,
+        ContextAdmissionGuardSet
+    }
+    import forma_harness::governance {
+        TurnOperationsAllCleared,
+        TurnHasUnsettledChildDelegation,
+        TurnOperationsGuardPolicy,
+        UniqueActiveToolCallFocus,
+        MutatingRiskTier,
+        ConflictingToolRiskCatalog,
+        FocusedToolDispatchEligible,
+        FocusedToolPreflightSatisfied,
+        FocusedToolSafetyHorizon,
+        FocusedToolHardBlocked,
+        ToolCounterfactualPreflightPolicy,
+        FocusedToolDispatchPolicy
+    }
+    import forma_harness::cognition {
+        TurnBelnapEpistemicGateSatisfied,
+        TurnStanceCarrierViolation,
+        BelnapEpistemicClosureGuardSet
+    }
+    import forma_harness::skills {
+        ApplicableSkillForTurn,
+        TurnEligibleForLearning
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Unicidade de Foco (`NB1`), Cadeia Cumulativa (`R2-B7`) e Fechamento
+    // -------------------------------------------------------------------------
+    relation ConflictingActiveTurnFocus {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation UniqueActiveTurnFocus {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation TurnCriterionSatisfied {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedFenceReady {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedIngressReady {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedChannelScanComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedTurnContaminated {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedTurnSeedReady {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedTurnConflict {
+        role turn: Turn
+        role subject: Referent
+        role dimension: Dimension
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedOperationsCleared {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedBelnapGateReady {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedStanceCarrierViolation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedTurnClosureReady {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedTurnCriterionSatisfied {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedEgressEligible {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedApplicableSkill {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedLearningTriage {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    rule DetectConflictingActiveTurnFocus using HarnessWorldTheory {
+        when ActiveTurnFocus(turn: ?t1)
+        when ActiveTurnFocus(turn: ?t2)
+        where ?t1 != ?t2
+        derive positive ConflictingActiveTurnFocus(turn: ?t1)
+    }
+
+    rule DeriveUniqueActiveTurnFocus using HarnessWorldTheory {
+        when ActiveTurnFocus(turn: ?t)
+        naf ConflictingActiveTurnFocus(turn: ?t)
+        derive positive UniqueActiveTurnFocus(turn: ?t)
+    }
+
+    // `R2-B7`: Critério de fechamento exige cumulativamente proposta fundamentada,
+    // operações limpas, horizontes negativos completos, canal íntegro e zero ambiguidade.
+    rule DeriveTurnCriterionSatisfied using HarnessWorldTheory {
+        when TurnResponseProposed(turn: ?t, proposal: ?prop)
+        when ResponseGroundedInTurn(turn: ?t, proposal: ?prop)
+        when TurnBelnapEpistemicGateSatisfied(turn: ?t)
+        when TurnOperationsAllCleared(turn: ?t)
+        when TurnActionLedgerHorizonComplete(turn: ?t)
+        when ChannelIntegrityHorizonComplete(turn: ?t)
+        naf TurnHasBlockingAmbiguity(turn: ?t)
+        naf TurnChannelContaminated(turn: ?t)
+        naf TurnHasUnsettledChildDelegation(turn: ?t)
+        derive positive TurnCriterionSatisfied(turn: ?t)
+    }
+
+    rule DeriveFocusedFence using HarnessWorldTheory {
+        when UniqueActiveTurnFocus(turn: ?t)
+        when CausalSessionFenceReady(turn: ?t)
+        derive positive FocusedFenceReady(turn: ?t)
+    }
+
+    rule DeriveFocusedIngress using HarnessWorldTheory {
+        when FocusedFenceReady(turn: ?t)
+        when IngressEnvelopeReady(turn: ?t)
+        derive positive FocusedIngressReady(turn: ?t)
+    }
+
+    rule DeriveFocusedChannelScanComplete using HarnessWorldTheory {
+        when FocusedIngressReady(turn: ?t)
+        when ChannelIntegrityHorizonComplete(turn: ?t)
+        derive positive FocusedChannelScanComplete(turn: ?t)
+    }
+
+    rule DeriveFocusedContamination using HarnessWorldTheory {
+        when UniqueActiveTurnFocus(turn: ?t)
+        when TurnChannelContaminated(turn: ?t)
+        derive positive FocusedTurnContaminated(turn: ?t)
+    }
+
+    // `R2-B7`: A semente focada exige que `preflight` e `ingress` tenham sido satisfeitos!
+    rule DeriveFocusedSeedReady using HarnessWorldTheory {
+        when FocusedIngressReady(turn: ?t)
+        when TurnSeedEligible(turn: ?t)
+        derive positive FocusedTurnSeedReady(turn: ?t)
+    }
+
+    rule DeriveFocusedConflict using HarnessWorldTheory {
+        when FocusedTurnSeedReady(turn: ?t)
+        when ActiveDimensionConflict(turn: ?t, subject: ?s, dimension: ?dim, left: ?l, right: ?r)
+        derive positive FocusedTurnConflict(turn: ?t, subject: ?s, dimension: ?dim)
+    }
+
+    // `R2-B7`: O gate de operações focado exige que `seed_context` tenha sido satisfeito!
+    rule DeriveFocusedOpsCleared using HarnessWorldTheory {
+        when FocusedTurnSeedReady(turn: ?t)
+        when TurnOperationsAllCleared(turn: ?t)
+        derive positive FocusedOperationsCleared(turn: ?t)
+    }
+
+    // `R2-B7`: O gate cumulativo de fechamento do workflow exige `FocusedOperationsCleared`
+    // (cobrindo `preflight` -> `ingress` -> `seed_context` -> `operation_gate`) E `TurnCriterionSatisfied`!
+    rule DeriveFocusedBelnapGateReady using HarnessWorldTheory {
+        when FocusedOperationsCleared(turn: ?t)
+        when TurnBelnapEpistemicGateSatisfied(turn: ?t)
+        derive positive FocusedBelnapGateReady(turn: ?t)
+    }
+
+    rule DeriveFocusedStanceViolation using HarnessWorldTheory {
+        when UniqueActiveTurnFocus(turn: ?t)
+        when TurnStanceCarrierViolation(turn: ?t)
+        derive positive FocusedStanceCarrierViolation(turn: ?t)
+    }
+
+    rule DeriveFocusedClosureReady using HarnessWorldTheory {
+        when FocusedBelnapGateReady(turn: ?t)
+        when TurnCriterionSatisfied(turn: ?t)
+        derive positive FocusedTurnClosureReady(turn: ?t)
+    }
+
+    rule DeriveFocusedCriterion using HarnessWorldTheory {
+        when UniqueActiveTurnFocus(turn: ?t)
+        when TurnCriterionSatisfied(turn: ?t)
+        derive positive FocusedTurnCriterionSatisfied(turn: ?t)
+    }
+
+    rule DeriveFocusedEgress using HarnessWorldTheory {
+        when UniqueActiveTurnFocus(turn: ?t)
+        when TurnCriterionSatisfied(turn: ?t)
+        when EgressAssimilationEligible(turn: ?t)
+        derive positive FocusedEgressEligible(turn: ?t)
+    }
+
+    rule DeriveFocusedSkill using HarnessWorldTheory {
+        when FocusedTurnSeedReady(turn: ?t)
+        when ApplicableSkillForTurn(turn: ?t, skill: ?sk, concept: ?c)
+        derive positive FocusedApplicableSkill(turn: ?t)
+    }
+
+    rule DeriveFocusedLearning using HarnessWorldTheory {
+        when FocusedEgressEligible(turn: ?t)
+        when TurnEligibleForLearning(turn: ?t, concept: ?c)
+        derive positive FocusedLearningTriage(turn: ?t)
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Inferências e Gates de Fechamento
+    // -------------------------------------------------------------------------
+    infer CheckTurnCriterionSatisfied($turn: Turn) using HarnessWorldTheory {
+        goal TurnCriterionSatisfied(turn: $turn)
+    }
+
+    infer CheckStageFence() using HarnessWorldTheory {
+        goal FocusedFenceReady(turn: ?t)
+    }
+
+    infer CheckStageIngress() using HarnessWorldTheory {
+        goal FocusedIngressReady(turn: ?t)
+    }
+
+    infer CheckStageChannelScanComplete() using HarnessWorldTheory {
+        goal FocusedChannelScanComplete(turn: ?t)
+    }
+
+    infer CheckStageContamination() using HarnessWorldTheory {
+        goal FocusedTurnContaminated(turn: ?t)
+    }
+
+    infer CheckStageSeedReady() using HarnessWorldTheory {
+        goal FocusedTurnSeedReady(turn: ?t)
+    }
+
+    infer CheckStageConflicts($seeded: Turn) using HarnessWorldTheory {
+        goal FocusedTurnConflict(turn: ?t, subject: ?s, dimension: ?dim)
+    }
+
+    infer CheckStageSkills($seeded: Turn) using HarnessWorldTheory {
+        goal FocusedApplicableSkill(turn: ?t)
+    }
+
+    infer CheckStageOpsCleared() using HarnessWorldTheory {
+        goal FocusedOperationsCleared(turn: ?t)
+    }
+
+    infer CheckStageBelnapReady() using HarnessWorldTheory {
+        goal FocusedBelnapGateReady(turn: ?t)
+    }
+
+    infer CheckStageStanceViolation() using HarnessWorldTheory {
+        goal FocusedStanceCarrierViolation(turn: ?t)
+    }
+
+    infer CheckStageClosureReady() using HarnessWorldTheory {
+        goal FocusedTurnClosureReady(turn: ?t)
+    }
+
+    infer CheckStageCriterion() using HarnessWorldTheory {
+        goal FocusedTurnCriterionSatisfied(turn: ?t)
+    }
+
+    infer CheckStageEgress() using HarnessWorldTheory {
+        goal FocusedEgressEligible(turn: ?t)
+    }
+
+    infer CheckStageLearning($assimilated: Turn) using HarnessWorldTheory {
+        goal FocusedLearningTriage(turn: ?t)
+    }
+
+    policy TurnClosurePolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $criterion_met
+            note: "o modelo probabilístico jamais encerra o turno sozinho: exige fundamentação, operações limpas, horizontes completos, desambiguação e canal íntegro"
+        }
+    }
+
+    admit VerifyTurnCriterion($turn: Turn) -> Turn using TurnClosurePolicy {
+        authority : HarnessGovernanceBasis
+        criterion_met : CheckTurnCriterionSatisfied(turn: $turn)
+    }
+
+    admit SealPhaseADelivery($turn: Turn) -> Turn using TurnClosurePolicy {
+        authority : CausalSessionBarrierContract
+        criterion_met : CheckTurnCriterionSatisfied(turn: $turn)
+    }
+
+    admit StageAdmitPreflight() -> Turn using CausalSessionBarrierPolicy {
+        authority : CausalSessionBarrierContract
+        fence_ready : $CheckStageFence
+    }
+
+    admit StageAdmitIngress($fenced: Turn) -> Turn using IngressTransductionPolicy {
+        authority : TransductionContractBasis
+        ingress_ready : $CheckStageIngress
+    }
+
+    admit StageAdmitSeedContext($ingressed: Turn) -> Turn using ContextAdmissionGuardSet {
+        authority : ContextCurationBasis
+        channel_scan_complete : $CheckStageChannelScanComplete
+        contaminated : $CheckStageContamination
+        seed_ready : $CheckStageSeedReady
+    }
+
+    authorize StageAuthorizeOperations($seeded: Turn) -> Turn using TurnOperationsGuardPolicy {
+        authority : HarnessGovernanceBasis
+        all_cleared : $CheckStageOpsCleared
+    }
+
+    authorize StageAuthorizeBelnapClosure($ops_cleared: Turn) -> Turn using BelnapEpistemicClosureGuardSet {
+        authority : CognitionContractBasis
+        belnap_sound : $CheckStageBelnapReady
+        carrier_violation : $CheckStageStanceViolation
+    }
+
+    admit StageVerifyTurnClosure($ops_cleared: Turn) -> Turn using TurnClosurePolicy {
+        authority : HarnessGovernanceBasis
+        criterion_met : $CheckStageClosureReady
+    }
+
+    admit StageVerifyCriterion($seeded: Turn) -> Turn using TurnClosurePolicy {
+        authority : HarnessGovernanceBasis
+        criterion_met : $CheckStageCriterion
+    }
+
+    admit StageSealPhaseADelivery($verified: Turn) -> Turn using TurnClosurePolicy {
+        authority : CausalSessionBarrierContract
+        criterion_met : $CheckStageCriterion
+    }
+
+    admit StageAdmitPhaseBEgress($delivered: Turn) -> Turn using EgressAssimilationPolicy {
+        authority : TransductionContractBasis
+        egress_eligible : $CheckStageEgress
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Composição Produtiva do Turno Cognitivo Completo (`ExecuteCognitiveTurn`)
+    // -------------------------------------------------------------------------
+    composition ExecuteCognitiveTurn() -> Turn {
+        stage preflight = StageAdmitPreflight() as $fenced_turn
+        stage ingress = StageAdmitIngress(fenced: $fenced_turn) as $ingressed_turn
+        stage seed_context = StageAdmitSeedContext(ingressed: $ingressed_turn) as $seeded_turn
+        stage conflict_scan = CheckStageConflicts(seeded: $seeded_turn) as $conflicts
+        stage skill_selection = CheckStageSkills(seeded: $seeded_turn) as $skills
+        stage operation_gate = StageAuthorizeOperations(seeded: $seeded_turn) as $ops_verdict
+        stage belnap_gate = StageAuthorizeBelnapClosure(ops_cleared: $ops_verdict) as $belnap_verdict
+        stage criterion_gate = StageVerifyTurnClosure(ops_cleared: $belnap_verdict) as $closure_verdict
+
+        order preflight before ingress
+        order ingress before seed_context
+        order seed_context before operation_gate
+        order operation_gate before belnap_gate
+        order belnap_gate before criterion_gate
+
+        case $closure_verdict {
+            admitted => {
+                stage phase_a_delivery = StageSealPhaseADelivery(verified: $closure_verdict) as $delivered_turn
+                stage phase_b_egress = StageAdmitPhaseBEgress(delivered: $delivered_turn) as $assimilated_turn
+                stage learning_triage = CheckStageLearning(assimilated: $assimilated_turn) as $triage
+                return $assimilated_turn
+            }
+            denied => {
+                return $closure_verdict
+            }
+            conditional => {
+                unresolved $closure_verdict
+            }
+            `unresolved` => {
+                unresolved $closure_verdict
+            }
+        }
+    }
+
+    composition CoupledTwoPhaseEgress() -> Turn {
+        stage criterion_gate = StageVerifyCriterion(seeded: $s0) as $verified
+        stage phase_a_delivery = StageSealPhaseADelivery(verified: $verified) as $delivered
+        stage phase_b_egress = StageAdmitPhaseBEgress(delivered: $delivered) as $assimilated
+        order criterion_gate before phase_a_delivery
+        order phase_a_delivery before phase_b_egress
+        couple { phase_a_delivery, phase_b_egress } using CausalSessionBarrierContract
+        return $assimilated
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Composição Produtiva `v0.2.1` de Pré-Voo Contrafactual para Despacho Mutante
+    //    (`B-v021-02`: Vincula estritamente `UniqueActiveTurnFocus(turn: ?t)` +
+    //     `UniqueActiveToolCallFocus(call: ?c, agent: ?ag)` + `ToolInvocationRequested(call: ?c, turn: ?t, ...)`
+    //     + `MutatingRiskTier(risk: ?rk)`)
+    // -------------------------------------------------------------------------
+    relation WorkflowMutatingPreflightReady {
+        role turn: Turn
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation WorkflowMutatingDispatchReady {
+        role turn: Turn
+        role call: ToolInvocation
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation WorkflowMutatingSafetyHorizon {
+        role turn: Turn
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    rule DeriveWorkflowMutatingPreflightReady using HarnessWorldTheory {
+        when UniqueActiveTurnFocus(turn: ?t)
+        when UniqueActiveToolCallFocus(call: ?c, agent: ?ag)
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when ToolCatalogEntry(tool: ?tl, risk: ?rk)
+        when MutatingRiskTier(risk: ?rk)
+        when FocusedToolPreflightSatisfied(call: ?c)
+        naf ConflictingToolRiskCatalog(tool: ?tl)
+        derive positive WorkflowMutatingPreflightReady(turn: ?t, call: ?c)
+    }
+
+    rule DeriveWorkflowMutatingDispatchReady using HarnessWorldTheory {
+        when WorkflowMutatingPreflightReady(turn: ?t, call: ?c)
+        when UniqueActiveToolCallFocus(call: ?c, agent: ?ag)
+        when FocusedToolDispatchEligible(call: ?c, agent: ?ag)
+        derive positive WorkflowMutatingDispatchReady(turn: ?t, call: ?c, agent: ?ag)
+    }
+
+    rule DeriveWorkflowMutatingSafetyHorizon using HarnessWorldTheory {
+        when WorkflowMutatingPreflightReady(turn: ?t, call: ?c)
+        when FocusedToolSafetyHorizon(call: ?c)
+        derive positive WorkflowMutatingSafetyHorizon(turn: ?t, call: ?c)
+    }
+
+    match InspectFocusedCounterfactualConditions() {
+        pattern ?focus: ActiveTurnFocus(turn: ?turn)
+        not exists {
+            pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+            pattern ?amb_focus: ActiveTurnFocus(turn: ?other_turn)
+            where ?other_turn != ?turn
+        }
+        pattern ?call_focus: ActiveToolCallFocus(call: ?call, agent: ?agent)
+        not exists {
+            pattern ?self_cf: ActiveToolCallFocus(call: ?call, agent: ?agent)
+            pattern ?amb_cf_c: ActiveToolCallFocus(call: ?other_call, agent: ?any_ag)
+            where ?other_call != ?call
+        }
+        not exists {
+            pattern ?self_cfa: ActiveToolCallFocus(call: ?call, agent: ?agent)
+            pattern ?amb_cf_a: ActiveToolCallFocus(call: ?call, agent: ?other_ag)
+            where ?other_ag != ?agent
+        }
+        pattern ?req: ToolInvocationRequested(call: ?call, turn: ?turn, agent: ?agent, tool: ?tool, target: ?target)
+        not exists {
+            pattern ?req_self_t: ToolInvocationRequested(call: ?call, turn: ?turn, agent: ?agent, tool: ?tool, target: ?target)
+            pattern ?req_conf_t: ToolInvocationRequested(call: ?call, turn: ?ot_t, agent: ?ot_ag, tool: ?ot_tl, target: ?ot_tg)
+            where ?ot_t != ?turn
+        }
+        not exists {
+            pattern ?req_self_tl: ToolInvocationRequested(call: ?call, turn: ?turn, agent: ?agent, tool: ?tool, target: ?target)
+            pattern ?req_conf_tl: ToolInvocationRequested(call: ?call, turn: ?ot2_t, agent: ?ot2_ag, tool: ?ot2_tl, target: ?ot2_tg)
+            where ?ot2_tl != ?tool
+        }
+        not exists {
+            pattern ?req_self_tg: ToolInvocationRequested(call: ?call, turn: ?turn, agent: ?agent, tool: ?tool, target: ?target)
+            pattern ?req_conf_tg: ToolInvocationRequested(call: ?call, turn: ?ot3_t, agent: ?ot3_ag, tool: ?ot3_tl, target: ?ot3_tg)
+            where ?ot3_tg != ?target
+        }
+        not exists {
+            pattern ?req_self_ag: ToolInvocationRequested(call: ?call, turn: ?turn, agent: ?agent, tool: ?tool, target: ?target)
+            pattern ?req_conf_ag: ToolInvocationRequested(call: ?call, turn: ?ot4_t, agent: ?ot4_ag, tool: ?ot4_tl, target: ?ot4_tg)
+            where ?ot4_ag != ?agent
+        }
+        pattern ?inv_wf: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?wf_principal)
+        not exists {
+            pattern ?inv_wf_s1: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?wf_principal)
+            pattern ?inv_wf_c1: TurnInvokedByAgent(turn: ?turn, agent: ?wf_oag, principal: ?wf_apr)
+            where ?wf_oag != ?agent
+        }
+        not exists {
+            pattern ?inv_wf_s2: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?wf_principal)
+            pattern ?inv_wf_c2: TurnInvokedByAgent(turn: ?turn, agent: ?wf_aag, principal: ?wf_opr)
+            where ?wf_opr != ?wf_principal
+        }
+        not exists {
+            pattern ?cr_wf1: CoverageReceipt(turn: ?turn, mode: ?cm_wf1, truncated_edges: ?cn_wf1)
+            pattern ?cr_wf2: CoverageReceipt(turn: ?turn, mode: ?cm_wf2, truncated_edges: ?cn_wf2)
+            where ?cm_wf1 != ?cm_wf2
+        }
+        not exists {
+            pattern ?cr_wf3: CoverageReceipt(turn: ?turn, mode: ?cm_wf3, truncated_edges: ?cn_wf3)
+            pattern ?cr_wf4: CoverageReceipt(turn: ?turn, mode: ?cm_wf4, truncated_edges: ?cn_wf4)
+            where ?cn_wf3 != ?cn_wf4
+        }
+        alternative {
+            branch {
+                pattern ?cov_wf_t: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+            }
+            branch {
+                pattern ?cov_wf_b: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?tr_wf)
+                where ?tr_wf >= 0
+            }
+        }
+        pattern ?snap: TurnSnapshotAuthorized(turn: ?turn, world: ?world)
+        not exists {
+            pattern ?snap_self_wf: TurnSnapshotAuthorized(turn: ?turn, world: ?world)
+            pattern ?snap_conf_wf: TurnSnapshotAuthorized(turn: ?turn, world: ?other_wf_world)
+            where ?other_wf_world != ?world
+        }
+        pattern ?sc: ScenarioCondition(turn: ?turn, world: ?world, label: ?label)
+    }
+
+    scenario StageSimulateCounterfactualPreflight($base: WorldSnapshot) using CounterfactualBasis from $base {
+        with evaluation_horizon: "pre_mutation_counterfactual_preflight"
+        assume $hypothetical_tool_mutation
+        mask $baseline_world_invariant under CounterfactualBasis
+        substitute $baseline_world_invariant with $post_mutation_candidate_state under CounterfactualBasis
+        introduce local preflight_probe: String using CounterfactualBasis {
+            purpose: "abort_before_external_side_effect_on_invariant_violation"
+        }
+        transition hypothetical using CounterfactualBasis {
+            regime: "isolated_what_if"
+        }
+        let $probed = InspectFocusedCounterfactualConditions()
+    }
+
+    infer CheckStageFocusedToolEligible() using HarnessWorldTheory {
+        goal WorkflowMutatingDispatchReady(turn: ?t, call: ?c, agent: ?ag)
+    }
+
+    infer CheckStageFocusedToolPreflight() using HarnessWorldTheory {
+        goal WorkflowMutatingPreflightReady(turn: ?t, call: ?c)
+    }
+
+    infer CheckStageFocusedToolSafetyHorizon() using HarnessWorldTheory {
+        goal WorkflowMutatingSafetyHorizon(turn: ?t, call: ?c)
+    }
+
+    infer CheckStageFocusedToolHardBlock() using HarnessWorldTheory {
+        goal FocusedToolHardBlocked(call: ?c)
+    }
+
+    authorize StageVerifyCounterfactualPreflight($sim: WorldSnapshot) -> ToolInvocation using ToolCounterfactualPreflightPolicy {
+        authority : HarnessGovernanceBasis
+        preflight_ok : $CheckStageFocusedToolPreflight
+    }
+
+    authorize StageAuthorizeFocusedToolDispatch($preflight: ToolInvocation) -> ToolInvocation using FocusedToolDispatchPolicy {
+        authority : HarnessGovernanceBasis
+        authorized_ready : $CheckStageFocusedToolEligible
+        preflight_ok : $CheckStageFocusedToolPreflight
+        safety_horizon_ok : $CheckStageFocusedToolSafetyHorizon
+        hard_blocked : $CheckStageFocusedToolHardBlock
+    }
+
+    /// Composição produtiva `v0.2.1` de despacho mutante precedido por pré-voo contrafactual:
+    /// instancia `StageSimulateCounterfactualPreflight`, verifica `StageVerifyCounterfactualPreflight`
+    /// e aborta antes de `StageAuthorizeFocusedToolDispatch` se o cenário violar invariantes,
+    /// houver foco de turno ambíguo ou a chamada focada não pertencer ao turno ativo.
+    composition ExecuteCounterfactualMutatingDispatch() -> ToolInvocation {
+        stage counterfactual_sim = StageSimulateCounterfactualPreflight(base: $s_base) as $sim_verdict
+        stage preflight_gate = StageVerifyCounterfactualPreflight(sim: $sim_verdict) as $preflight_verdict
+        order counterfactual_sim before preflight_gate
+
+        case $preflight_verdict {
+            granted => {
+                stage authorize_dispatch = StageAuthorizeFocusedToolDispatch(preflight: $preflight_verdict) as $dispatch_verdict
+                return $dispatch_verdict
+            }
+            denied => {
+                return $preflight_verdict
+            }
+            `unresolved` => {
+                unresolved $preflight_verdict
+            }
+        }
+    }
+
+    export {
+        ConflictingActiveTurnFocus, UniqueActiveTurnFocus,
+        TurnCriterionSatisfied,
+        FocusedFenceReady, FocusedIngressReady, FocusedTurnSeedReady,
+        FocusedOperationsCleared, FocusedBelnapGateReady, FocusedStanceCarrierViolation, FocusedTurnClosureReady,
+        CheckTurnCriterionSatisfied,
+        TurnClosurePolicy,
+        VerifyTurnCriterion,
+        SealPhaseADelivery,
+        StageAdmitPreflight,
+        StageAdmitIngress,
+        StageAdmitSeedContext,
+        StageAuthorizeOperations,
+        StageAuthorizeBelnapClosure,
+        StageVerifyTurnClosure,
+        StageVerifyCriterion,
+        StageSealPhaseADelivery,
+        StageAdmitPhaseBEgress,
+        ExecuteCognitiveTurn,
+        CoupledTwoPhaseEgress,
+        WorkflowMutatingPreflightReady, WorkflowMutatingDispatchReady, WorkflowMutatingSafetyHorizon,
+        InspectFocusedCounterfactualConditions,
+        StageSimulateCounterfactualPreflight,
+        StageVerifyCounterfactualPreflight,
+        StageAuthorizeFocusedToolDispatch,
+        ExecuteCounterfactualMutatingDispatch
+    }
+}

@@ -1,0 +1,17 @@
+// Falseador Adversarial 3 (`REALIZATION_GROUP_MEMBER_UNBOUND`):
+// Declara o grupo da barreira causal (`CoupledTwoPhaseEgress#phase_a_delivery` + `#phase_b_egress`),
+// mas omite o binding par-a-par de `#phase_b_egress` na tentativa de saltar a assimilação de Fase B.
+
+realization UnboundPhaseBMemberAttempt {
+    stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_a_delivery {
+        require delivery_channel: "local_ui_stream_commit"
+        bind delivery_channel to external "surface://local/phase-a-response-stream"
+    }
+
+    group IncompleteCausalBarrierGroup {
+        member stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_a_delivery
+        member stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_b_egress
+        require barrier_contract: forma_harness::world::CausalSessionBarrierContract
+        bind barrier_contract to external "formakv://local/session-cas-barrier"
+    }
+}

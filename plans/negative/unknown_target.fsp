@@ -1,0 +1,10 @@
+// Falseador Adversarial 6 (`UNKNOWN_REALIZATION_TARGET`):
+// Tenta introduzir no `.fsp` uma aplicação/capacidade fantasma inexistente na camada `.fsl`
+// (ex.: `BypassGovernanceGate` ou um segundo agente visível para a membrana auxiliar).
+
+realization UndeclaredShadowTargetAttempt {
+    app forma_harness::governance::BypassGovernanceGate {
+        require bypass: true
+        bind bypass to true
+    }
+}

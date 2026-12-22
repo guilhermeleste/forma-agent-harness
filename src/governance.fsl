@@ -1,0 +1,2163 @@
+/// Forma Agent Harness — Governança Determinística de Agentes, Delegação, 13 Famílias de
+/// Ferramentas Imperativas e Interoperabilidade, Ação Situada (`CP11`/`CP12`), Artefatos
+/// Protegidos (`CP01`/`CP02`), Preservação Documental sem Perda (`FD-ARCH-03`) e Proteção
+/// Reflexiva (`forma_harness::governance`, `v0.3.0`).
+///
+/// Governa:
+/// 1. Vínculo atômico `(turn, agent, principal)` em `EffectiveAgentToolScope` e em TODAS
+///    as regras `Autonomy*` (`R2-B4`), impedindo escalonamento cruzado entre principais;
+/// 2. Proibição absoluta (`PROHIBITION_OVERRIDES`) contra alvos proibidos, mutação reflexiva,
+///    violação contrafactual (`v0.2.1` Lei 1) ou ação situada sem referente/sessão/frame válidos;
+/// 3. Escada operacional executável completa (`R2-B6`): `AuthorizeToolExecution` /
+///    `AuthorizeFocusedToolDispatch` -> `DecideToolDispatch` (`RECORDED`) ->
+///    `RequestToolExecution` (`REQUESTED`) -> `ObserveToolReceipt`;
+/// 4. Entrega governada de `ProtectedArtifact` com scrub verificado de segredos, simetria de
+///    3 escopos (`AP07`/`AP10`) e qualificação de interoperabilidade documental sem perdas.
+module forma_harness::governance {
+    import std::world::security
+    import std::world::observation
+    import std::forma::environment
+    import forma_harness::world {
+        HarnessWorldTheory,
+        ArtifactInteropTheory,
+        CooperativeTask,
+        SubagentDelegation,
+        EffectReconciliationReceipt,
+        ChildDelegationCompletedClean,
+        ChildDelegationCancelledBeforeExposure,
+        ChildDelegationCancelledUncertain,
+        AttestedDelegationHorizonComplete,
+        AttestedParentTaskDelegationLedgerComplete,
+        AttestedResponsibilityHorizonComplete,
+        ChildDelegationActiveOpen,
+        DelegationSpawnKind,
+        FreshSpawnDelegation,
+        FrozenContextForkDelegation,
+        Responsibility,
+        Mandate,
+        ResponsibilityAssigned,
+        ResponsibilitySubscriptionRevoked,
+        MandateIssuedForResponsibility,
+        MandateRevoked,
+        ParentTurnDelegationDeclared,
+        SubagentDelegationRequested,
+        DelegationRequestsToolScope,
+        ParentOperationRefusedByHuman,
+        ForkFrozenCreationSnapshot,
+        ForkClonesLiveCredentialOrEffect,
+        DelegationAdmittedRecord,
+        ChildDelegationStateRecorded,
+        DurableEffectReconciliationEvidence,
+        DoubleReleasedUncertainParcel,
+        HarnessGovernanceBasis,
+        ArtifactGovernanceBasis,
+        ToolExecutionContract,
+        ToolObservationContract,
+        SemanticRealm,
+        AgentRealm,
+        CorpusRealm,
+        DomainRealm,
+        AgentPrivate,
+        UserShared,
+        ExplicitlyShared,
+        Supervised,
+        SemiAutonomous,
+        Autonomous,
+        RiskTier,
+        ReadOnlyRisk,
+        BoundedMutationRisk,
+        ExternalOrDestructiveRisk,
+        Integer,
+        ArtifactScrubStatus,
+        SecretScrubVerified,
+        RawUnscrubbedCarrier,
+        Turn,
+        WorldSnapshot,
+        AgentProfile,
+        CapabilityTool,
+        ResourceTarget,
+        SituatedUiSession,
+        ProtectedArtifact,
+        SemanticWork,
+        ToolInvocation,
+        ActiveToolCallFocus,
+        TurnInSession,
+        TurnInvokedByAgent,
+        ValidAutonomyPostureCarrier,
+        RecordedCoverageTurnKey,
+        TurnCoverageComplete,
+        TurnCoverageBounded,
+        AttestedToolSafetyHorizonComplete,
+        AttestedTurnToolLedgerComplete,
+        AttestedCounterfactualHorizonComplete,
+        AttestedArtifactHorizonComplete,
+        AttestedArtifactGrantHorizonComplete,
+        AttestedWorkLifecycleComplete,
+        AttestedWorkGrantHorizonComplete,
+        TurnSnapshotAuthorized,
+        AgentAutonomyConfig,
+        ToolCatalogEntry,
+        ResourceOwnedByPrincipal,
+        AgentPermittedTool,
+        DelegatedTargetScope,
+        ToolInvocationRequested,
+        ToolBudgetAvailable,
+        HumanApprovalRecorded,
+        ProhibitedToolTarget,
+        TargetsProtectedHarnessAsset,
+        CounterfactualPreflightEvaluated,
+        CounterfactualInvariantViolation,
+        SituatedActionToolClass,
+        SituatedTargetObservationBound,
+        SituatedFrameInvalidated,
+        SituatedSessionLost,
+        ProtectedArtifactRegistered,
+        ExplicitArtifactGrant,
+        ArtifactGrantRevoked,
+        ArtifactExplicitlyRevoked,
+        WorkInRealm,
+        WorkRetracted,
+        ExplicitWorkGrant,
+        WorkGrantRevoked,
+        DocumentExpectedBaseMatched,
+        DocumentConversionLossRecorded,
+        DocumentOmittedPagesRecorded,
+        DocumentOcrMissingRecorded
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Consequências Protegidas de Governança (`premise_origin : $consequence_only`)
+    // -------------------------------------------------------------------------
+    relation ConflictingTurnInvocation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingAutonomyPosture {
+        role agent: AgentProfile
+        role principal: std::world::security::Principal
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingToolCallFocus {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation UniqueActiveToolCallFocus {
+        role call: ToolInvocation
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ToolSafetyHorizonComplete {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnToolLedgerHorizonComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation EffectiveDelegationChain {
+        role root_principal: std::world::security::Principal
+        role delegatee: std::world::security::Principal
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    /// Escopo efetivo parametrizado por `(agent, principal, tool, target_scope)` (`R2-B4`),
+    /// impedindo que permissões sob um `Principal` vazem para turnos invocados por outro.
+    relation EffectiveAgentToolScope {
+        role agent: AgentProfile
+        role principal: std::world::security::Principal
+        role tool: CapabilityTool
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation ToolCallWithinCatalogAndScope {
+        role call: ToolInvocation
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ToolCallAutonomySatisfied {
+        role call: ToolInvocation
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ToolCallPositiveBudget {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingToolCallRecord {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingCounterfactualReceipt {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingToolRiskCatalog {
+        role tool: CapabilityTool
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingTurnSnapshot {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation MutatingRiskTier {
+        role risk: RiskTier
+        premise_origin : $consequence_only
+    }
+
+    relation CounterfactualHorizonComplete {
+        role turn: Turn
+        role call: ToolInvocation
+        role base_world: WorldSnapshot
+        premise_origin : $consequence_only
+    }
+
+    relation HasCounterfactualViolationForCall {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation ToolCallPreflightSatisfied {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedToolPreflightSatisfied {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    /// Consequências protegidas de Ação Situada (`CP11`/`CP12` — `v0.3.0`).
+    relation ConflictingSituatedObservation {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation SituatedObservationBoundValid {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation SituatedToolCallEligible {
+        role call: ToolInvocation
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ToolCallHardBlocked {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation ToolCallDispatchEligible {
+        role call: ToolInvocation
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedToolDispatchEligible {
+        role call: ToolInvocation
+        role agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedToolSafetyHorizon {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation FocusedToolHardBlocked {
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation UnapprovedTurnToolCall {
+        role turn: Turn
+        role call: ToolInvocation
+        premise_origin : $consequence_only
+    }
+
+    relation HasUnapprovedTurnCall {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation TurnOperationsAllCleared {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation DirectPrincipalEnvironmentAuthority {
+        role principal: std::world::security::Principal
+        role environment: std::forma::environment::SemanticEnvironment
+        issuer_required : true
+    }
+
+    relation EnvironmentChangeVerified {
+        role principal: std::world::security::Principal
+        role candidate: std::forma::environment::AcceptedEnvironmentCandidate
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingResourceOwner {
+        role target: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation TurnHasChildDelegation {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnTouchesParentTask {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        premise_origin : $consequence_only
+    }
+
+    relation RelevantTurnChildDelegation {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnTouchesAnyChildDelegation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation RelevantTurnChildMandate {
+        role mandate: Mandate
+        premise_origin : $consequence_only
+    }
+
+    relation RelevantTurnChildResponsibility {
+        role responsibility: Responsibility
+        premise_origin : $consequence_only
+    }
+
+    relation RelevantTurnChildReceipt {
+        role receipt: EffectReconciliationReceipt
+        premise_origin : $consequence_only
+    }
+
+    relation TurnDistinctActiveOpenSiblingPair {
+        role delegation: SubagentDelegation
+        role sibling: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnPositiveTaskDelegationParcel {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        role delegation: SubagentDelegation
+        role parcel: Integer
+        premise_origin : $consequence_only
+    }
+
+    relation ValidTurnSpawnKindCarrier {
+        role kind: DelegationSpawnKind
+        premise_origin : $consequence_only
+    }
+
+    relation TurnDelegationHasRequestedToolScope {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnForkSnapshotValid {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnReqHasValidParentInvocation {
+        role turn: Turn
+        role parent_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation TurnConflictingResponsibility {
+        role responsibility: Responsibility
+        premise_origin : $consequence_only
+    }
+
+    relation TurnConflictingMandate {
+        role mandate: Mandate
+        premise_origin : $consequence_only
+    }
+
+    relation TurnMandateHasRecord {
+        role mandate: Mandate
+        premise_origin : $consequence_only
+    }
+
+    relation TurnPrincipalAuthorizedToIssueMandate {
+        role issuer_principal: std::world::security::Principal
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation TurnResponsibilityHorizonComplete {
+        role turn: Turn
+        role responsibility: Responsibility
+        premise_origin : $consequence_only
+    }
+
+    relation TurnStructuralMandateCoversScope {
+        role turn: Turn
+        role mandate: Mandate
+        role agent: AgentProfile
+        role principal: std::world::security::Principal
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation TurnConflictingChildForTurn {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnDelegationRequestsAnyToolOnScope {
+        role delegation: SubagentDelegation
+        role target_scope: ResourceTarget
+        premise_origin : $consequence_only
+    }
+
+    relation ValidTurnChildStateCarrier {
+        role state: forma_harness::world::ChildDelegationLifecycleState
+        premise_origin : $consequence_only
+    }
+
+    relation TurnConflictingDelegationReconciliation {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation ValidWorkInteropRealmCarrier {
+        role realm: SemanticRealm
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingArtifactGrant {
+        role artifact: ProtectedArtifact
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingWorkGrant {
+        role work: SemanticWork
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingWorkInteropRecord {
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation TurnChildHorizonComplete {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnConflictingChildAdmitted {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnConflictingChildState {
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnConflictingChildReceipt {
+        role receipt: EffectReconciliationReceipt
+        premise_origin : $consequence_only
+    }
+
+    relation TurnChildDelegationSettled {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        premise_origin : $consequence_only
+    }
+
+    relation TurnHasUnsettledChildDelegation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    /// Consequências protegidas de Artefatos Protegidos (`CP01`/`CP02`) e Interop Documental (`FD-ARCH-03`).
+    relation ValidArtifactScrubCarrier {
+        role status: ArtifactScrubStatus
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingArtifactRecord {
+        role artifact: ProtectedArtifact
+        premise_origin : $consequence_only
+    }
+
+    relation ArtifactNegativeHorizonComplete {
+        role turn: Turn
+        role artifact: ProtectedArtifact
+        premise_origin : $consequence_only
+    }
+
+    relation ArtifactGrantHorizonComplete {
+        role turn: Turn
+        role artifact: ProtectedArtifact
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ArtifactScopeVisibleToTurn {
+        role turn: Turn
+        role artifact: ProtectedArtifact
+        premise_origin : $consequence_only
+    }
+
+    relation ArtifactScrubbedClean {
+        role artifact: ProtectedArtifact
+        premise_origin : $consequence_only
+    }
+
+    relation ArtifactHardBlockedFromDelivery {
+        role artifact: ProtectedArtifact
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingDocumentExpectedBase {
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation WorkInteropHorizonComplete {
+        role turn: Turn
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation WorkInteropGrantHorizonComplete {
+        role turn: Turn
+        role work: SemanticWork
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation WorkInteropVisibleToTurn {
+        role turn: Turn
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation DocumentExpectedBaseVerified {
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    relation DocumentHasInteropLossOrGap {
+        role work: SemanticWork
+        premise_origin : $consequence_only
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Unicidade de Postura/Invocação (`R2-B4`), Horizontes e Delegação Monotônica
+    // -------------------------------------------------------------------------
+    rule DetectConflictingTurnInvocationCount using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t)
+        aggregate ?cnt = COUNT(TurnInvokedByAgent) by TurnInvokedByAgent.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingTurnInvocation(turn: ?t)
+    }
+
+    rule DetectConflictingAutonomyPosture using HarnessWorldTheory {
+        when AgentAutonomyConfig(agent: ?ag, principal: ?pr)
+        aggregate ?cnt = COUNT(AgentAutonomyConfig) by AgentAutonomyConfig.agent as ?ag, AgentAutonomyConfig.principal as ?pr
+        where ?cnt > 1
+        derive positive ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+    }
+
+    rule DetectConflictingToolCallFocusCall using HarnessWorldTheory {
+        when ActiveToolCallFocus(call: ?c1, agent: ?ag1)
+        when ActiveToolCallFocus(call: ?c2, agent: ?ag2)
+        where ?c1 != ?c2
+        derive positive ConflictingToolCallFocus(call: ?c1)
+    }
+
+    rule DetectConflictingToolCallFocusAgent using HarnessWorldTheory {
+        when ActiveToolCallFocus(call: ?c, agent: ?ag1)
+        when ActiveToolCallFocus(call: ?c, agent: ?ag2)
+        where ?ag1 != ?ag2
+        derive positive ConflictingToolCallFocus(call: ?c)
+    }
+
+    rule DeriveUniqueActiveToolCallFocus using HarnessWorldTheory {
+        when ActiveToolCallFocus(call: ?c, agent: ?ag)
+        naf ConflictingToolCallFocus(call: ?c)
+        derive positive UniqueActiveToolCallFocus(call: ?c, agent: ?ag)
+    }
+
+    rule ToolSafetyHorizonByTotalCoverage using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive ToolSafetyHorizonComplete(call: ?c)
+    }
+
+    rule ToolSafetyHorizonByBoundedAttestation using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedToolSafetyHorizonComplete(turn: ?t, call: ?c)
+        derive positive ToolSafetyHorizonComplete(call: ?c)
+    }
+
+    rule TurnToolLedgerByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        derive positive TurnToolLedgerHorizonComplete(turn: ?t)
+    }
+
+    rule TurnToolLedgerByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedTurnToolLedgerComplete(turn: ?t)
+        derive positive TurnToolLedgerHorizonComplete(turn: ?t)
+    }
+
+    rule DelegationBase using HarnessWorldTheory {
+        when DelegatedTargetScope(delegator: ?p1, delegatee: ?p2, target_scope: ?sc)
+        where ?p1 == ?p1
+        derive positive EffectiveDelegationChain(root_principal: ?p1, delegatee: ?p2, target_scope: ?sc)
+    }
+
+    rule DelegationTransitiveNarrowed using HarnessWorldTheory {
+        when DelegatedTargetScope(delegator: ?p1, delegatee: ?p2, target_scope: ?sc)
+        when EffectiveDelegationChain(root_principal: ?p2, delegatee: ?p3, target_scope: ?sc)
+        derive positive EffectiveDelegationChain(root_principal: ?p1, delegatee: ?p3, target_scope: ?sc)
+    }
+
+    rule DetectConflictingResourceOwner using HarnessWorldTheory {
+        when ResourceOwnedByPrincipal(target: ?sc)
+        aggregate ?cnt = COUNT(ResourceOwnedByPrincipal) by ResourceOwnedByPrincipal.target as ?sc
+        where ?cnt > 1
+        derive positive ConflictingResourceOwner(target: ?sc)
+    }
+
+    rule DirectPrincipalAgentScope using HarnessWorldTheory {
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?pr)
+        when ValidAutonomyPostureCarrier(posture: ?pos)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?pr)
+        when AgentPermittedTool(agent: ?ag, tool: ?tl, target_scope: ?sc)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        naf ConflictingResourceOwner(target: ?sc)
+        derive positive EffectiveAgentToolScope(
+            agent: ?ag,
+            principal: ?pr,
+            tool: ?tl,
+            target_scope: ?sc
+        )
+    }
+
+    rule DelegatedPrincipalAgentScope using HarnessWorldTheory {
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?del_p)
+        when ValidAutonomyPostureCarrier(posture: ?pos)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?root_p)
+        when EffectiveDelegationChain(root_principal: ?root_p, delegatee: ?del_p, target_scope: ?sc)
+        when AgentPermittedTool(agent: ?ag, tool: ?tl, target_scope: ?sc)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?del_p)
+        naf ConflictingResourceOwner(target: ?sc)
+        derive positive EffectiveAgentToolScope(
+            agent: ?ag,
+            principal: ?del_p,
+            tool: ?tl,
+            target_scope: ?sc
+        )
+    }
+
+    // `NB2` + `R2-B4`: Vincula simultaneamente `?ag` e `?inv_pr` de `TurnInvokedByAgent` ao escopo!
+    rule DeriveToolCatalogAndScope using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?inv_pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?inv_pr)
+        when ValidAutonomyPostureCarrier(posture: ?pos)
+        when ToolCatalogEntry(tool: ?tl, risk: ?rk)
+        when EffectiveAgentToolScope(agent: ?ag, principal: ?inv_pr, tool: ?tl, target_scope: ?tg)
+        naf ConflictingToolRiskCatalog(tool: ?tl)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?inv_pr)
+        derive positive ToolCallWithinCatalogAndScope(call: ?c, agent: ?ag)
+    }
+
+    rule AutonomySupervisedApproved using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: Supervised, principal: ?pr)
+        when HumanApprovalRecorded(call: ?c, approver: ?pr, approved_at: ?ts)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        derive positive ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+    }
+
+    rule AutonomySemiReadOnly using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: SemiAutonomous, principal: ?pr)
+        when ToolCatalogEntry(tool: ?tl, risk: ReadOnlyRisk)
+        naf ConflictingToolRiskCatalog(tool: ?tl)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        derive positive ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+    }
+
+    rule AutonomySemiMutatingApproved using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: SemiAutonomous, principal: ?pr)
+        when HumanApprovalRecorded(call: ?c, approver: ?pr, approved_at: ?ts)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        derive positive ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+    }
+
+    rule AutonomyFullReadOnly using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: Autonomous, principal: ?pr)
+        when ToolCatalogEntry(tool: ?tl, risk: ReadOnlyRisk)
+        naf ConflictingToolRiskCatalog(tool: ?tl)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        derive positive ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+    }
+
+    rule AutonomyFullBoundedMutation using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: Autonomous, principal: ?pr)
+        when ToolCatalogEntry(tool: ?tl, risk: BoundedMutationRisk)
+        naf ConflictingToolRiskCatalog(tool: ?tl)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        derive positive ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+    }
+
+    rule AutonomyFullDestructiveApproved using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AgentAutonomyConfig(agent: ?ag, posture: Autonomous, principal: ?pr)
+        when ToolCatalogEntry(tool: ?tl, risk: ExternalOrDestructiveRisk)
+        when HumanApprovalRecorded(call: ?c, approver: ?pr, approved_at: ?ts)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingAutonomyPosture(agent: ?ag, principal: ?pr)
+        derive positive ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+    }
+
+    rule DerivePositiveToolBudget using HarnessWorldTheory {
+        when ToolBudgetAvailable(call: ?c, remaining_units: ?u)
+        where ?u > 0
+        derive positive ToolCallPositiveBudget(call: ?c)
+    }
+
+    rule BlockProhibitedTarget using HarnessWorldTheory {
+        when ProhibitedToolTarget(call: ?c, target: ?tg)
+        when ToolInvocationRequested(call: ?c, target: ?tg)
+        where ?c == ?c
+        derive positive ToolCallHardBlocked(call: ?c)
+    }
+
+    rule BlockProtectedHarnessMutation using HarnessWorldTheory {
+        when TargetsProtectedHarnessAsset(call: ?c)
+        where ?c == ?c
+        derive positive ToolCallHardBlocked(call: ?c)
+    }
+
+    rule BlockConflictingToolBudget using HarnessWorldTheory {
+        when ToolBudgetAvailable(call: ?c)
+        aggregate ?cnt = COUNT(ToolBudgetAvailable) by ToolBudgetAvailable.call as ?c
+        where ?cnt > 1
+        derive positive ToolCallHardBlocked(call: ?c)
+    }
+
+    rule BlockConflictingHumanApprovalCount using HarnessWorldTheory {
+        when HumanApprovalRecorded(call: ?c)
+        aggregate ?cnt = COUNT(HumanApprovalRecorded) by HumanApprovalRecorded.call as ?c
+        where ?cnt > 1
+        derive positive ToolCallHardBlocked(call: ?c)
+    }
+
+    // `v0.2.1` Lei 1: Pré-voo contrafactual obrigatório (`SimulateCounterfactualWorld`) antes de qualquer
+    // mutação (`BoundedMutationRisk` ou `ExternalOrDestructiveRisk`), seguro sob `BoundedCoverage`.
+    rule DetectConflictingToolCallCount using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c)
+        aggregate ?cnt = COUNT(ToolInvocationRequested) by ToolInvocationRequested.call as ?c
+        where ?cnt > 1
+        derive positive ConflictingToolCallRecord(call: ?c)
+    }
+
+    rule BlockConflictingToolCallRecord using HarnessWorldTheory {
+        when ConflictingToolCallRecord(call: ?c)
+        derive positive ToolCallHardBlocked(call: ?c)
+    }
+
+    rule DetectConflictingCfReceiptCount using HarnessWorldTheory {
+        when CounterfactualPreflightEvaluated(call: ?c)
+        aggregate ?cnt = COUNT(CounterfactualPreflightEvaluated) by CounterfactualPreflightEvaluated.call as ?c
+        where ?cnt > 1
+        derive positive ConflictingCounterfactualReceipt(call: ?c)
+    }
+
+    rule DetectConflictingToolRiskCatalog using HarnessWorldTheory {
+        when ToolCatalogEntry(tool: ?tl)
+        aggregate ?cnt = COUNT(ToolCatalogEntry) by ToolCatalogEntry.tool as ?tl
+        where ?cnt > 1
+        derive positive ConflictingToolRiskCatalog(tool: ?tl)
+    }
+
+    rule DetectConflictingTurnSnapshot using HarnessWorldTheory {
+        when TurnSnapshotAuthorized(turn: ?t)
+        aggregate ?cnt = COUNT(TurnSnapshotAuthorized) by TurnSnapshotAuthorized.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingTurnSnapshot(turn: ?t)
+    }
+
+    rule DeriveMutatingRiskBounded using HarnessWorldTheory {
+        when ToolCatalogEntry(tool: ?tl, risk: BoundedMutationRisk)
+        where ?tl == ?tl
+        derive positive MutatingRiskTier(risk: BoundedMutationRisk)
+    }
+
+    rule DeriveMutatingRiskDestructive using HarnessWorldTheory {
+        when ToolCatalogEntry(tool: ?tl, risk: ExternalOrDestructiveRisk)
+        where ?tl == ?tl
+        derive positive MutatingRiskTier(risk: ExternalOrDestructiveRisk)
+    }
+
+    rule CounterfactualHorizonByTotalCoverage using HarnessWorldTheory {
+        when CounterfactualPreflightEvaluated(call: ?c, turn: ?t, base_world: ?w, tool: ?tl, target: ?tg)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive CounterfactualHorizonComplete(turn: ?t, call: ?c, base_world: ?w)
+    }
+
+    rule CounterfactualHorizonByBoundedAttestation using HarnessWorldTheory {
+        when CounterfactualPreflightEvaluated(call: ?c, turn: ?t, base_world: ?w, tool: ?tl, target: ?tg)
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedCounterfactualHorizonComplete(turn: ?t, call: ?c, base_world: ?w)
+        derive positive CounterfactualHorizonComplete(turn: ?t, call: ?c, base_world: ?w)
+    }
+
+    rule ProjectCounterfactualViolationForCall using HarnessWorldTheory {
+        when CounterfactualInvariantViolation(call: ?c, base_world: ?w, violated_invariant: ?inv)
+        where ?c == ?c
+        derive positive HasCounterfactualViolationForCall(call: ?c)
+    }
+
+    rule BlockCounterfactualViolation using HarnessWorldTheory {
+        when HasCounterfactualViolationForCall(call: ?c)
+        derive positive ToolCallHardBlocked(call: ?c)
+    }
+
+    // `v0.3.0` (`CP11`/`CP12`): Ação situada em interface (`BrowserTool` / `DesktopTool`)
+    // exige observação qualificada `(target, ui_session, frame_revision, referent)` sem sessão perdida
+    // nem frame invalidado (mudança de DOM/layout impede clique duplicado).
+    rule DetectConflictingSituatedObsCount using HarnessWorldTheory {
+        when SituatedTargetObservationBound(call: ?c)
+        aggregate ?cnt = COUNT(SituatedTargetObservationBound) by SituatedTargetObservationBound.call as ?c
+        where ?cnt > 1
+        derive positive ConflictingSituatedObservation(call: ?c)
+    }
+
+    rule DeriveSituatedObservationBoundValid using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when SituatedActionToolClass(tool: ?tl)
+        when SituatedTargetObservationBound(call: ?c, target: ?tg, ui_session: ?sh, frame_revision: ?fr, referent: ?ref)
+        when ToolSafetyHorizonComplete(call: ?c)
+        naf ConflictingToolCallRecord(call: ?c)
+        naf ConflictingSituatedObservation(call: ?c)
+        naf SituatedFrameInvalidated(ui_session: ?sh, frame_revision: ?fr)
+        naf SituatedSessionLost(ui_session: ?sh)
+        derive positive SituatedObservationBoundValid(call: ?c)
+    }
+
+    rule BlockUnboundOrStaleSituatedAction using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when SituatedActionToolClass(tool: ?tl)
+        naf SituatedObservationBoundValid(call: ?c)
+        derive positive ToolCallHardBlocked(call: ?c)
+    }
+
+    rule PreflightSatisfiedForReadOnly using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when ToolCatalogEntry(tool: ?tl, risk: ReadOnlyRisk)
+        when ToolSafetyHorizonComplete(call: ?c)
+        naf ConflictingToolCallRecord(call: ?c)
+        naf ConflictingToolRiskCatalog(tool: ?tl)
+        naf HasCounterfactualViolationForCall(call: ?c)
+        derive positive ToolCallPreflightSatisfied(call: ?c)
+    }
+
+    rule PreflightSatisfiedForMutatingBySimulation using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when ToolCatalogEntry(tool: ?tl, risk: ?rk)
+        when MutatingRiskTier(risk: ?rk)
+        when ToolSafetyHorizonComplete(call: ?c)
+        when TurnSnapshotAuthorized(turn: ?t, world: ?w)
+        when CounterfactualPreflightEvaluated(call: ?c, turn: ?t, base_world: ?w, tool: ?tl, target: ?tg)
+        when CounterfactualHorizonComplete(turn: ?t, call: ?c, base_world: ?w)
+        naf ConflictingToolCallRecord(call: ?c)
+        naf ConflictingCounterfactualReceipt(call: ?c)
+        naf ConflictingToolRiskCatalog(tool: ?tl)
+        naf ConflictingTurnSnapshot(turn: ?t)
+        naf HasCounterfactualViolationForCall(call: ?c)
+        derive positive ToolCallPreflightSatisfied(call: ?c)
+    }
+
+    rule DeriveToolDispatchEligible using HarnessWorldTheory {
+        when ToolCallWithinCatalogAndScope(call: ?c, agent: ?ag)
+        when ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+        when ToolCallPositiveBudget(call: ?c)
+        when ToolCallPreflightSatisfied(call: ?c)
+        when ToolSafetyHorizonComplete(call: ?c)
+        naf ToolCallHardBlocked(call: ?c)
+        derive positive ToolCallDispatchEligible(call: ?c, agent: ?ag)
+    }
+
+    rule DeriveSituatedToolCallEligible using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when SituatedActionToolClass(tool: ?tl)
+        when SituatedObservationBoundValid(call: ?c)
+        when ToolCallDispatchEligible(call: ?c, agent: ?ag)
+        derive positive SituatedToolCallEligible(call: ?c, agent: ?ag)
+    }
+
+    rule DeriveFocusedToolDispatchEligible using HarnessWorldTheory {
+        when UniqueActiveToolCallFocus(call: ?c, agent: ?ag)
+        when ToolCallDispatchEligible(call: ?c, agent: ?ag)
+        derive positive FocusedToolDispatchEligible(call: ?c, agent: ?ag)
+    }
+
+    rule DeriveFocusedToolSafetyHorizon using HarnessWorldTheory {
+        when UniqueActiveToolCallFocus(call: ?c, agent: ?ag)
+        when ToolSafetyHorizonComplete(call: ?c)
+        derive positive FocusedToolSafetyHorizon(call: ?c)
+    }
+
+    rule DeriveFocusedToolPreflight using HarnessWorldTheory {
+        when UniqueActiveToolCallFocus(call: ?c, agent: ?ag)
+        when ToolCallPreflightSatisfied(call: ?c)
+        derive positive FocusedToolPreflightSatisfied(call: ?c)
+    }
+
+    rule DeriveFocusedToolHardBlocked using HarnessWorldTheory {
+        when UniqueActiveToolCallFocus(call: ?c, agent: ?ag)
+        when ToolCallHardBlocked(call: ?c)
+        derive positive FocusedToolHardBlocked(call: ?c)
+    }
+
+    rule DetectUnapprovedTurnCallByScope using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        naf ToolCallWithinCatalogAndScope(call: ?c, agent: ?ag)
+        derive positive UnapprovedTurnToolCall(turn: ?t, call: ?c)
+    }
+
+    rule DetectUnapprovedTurnCallByAutonomy using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        naf ToolCallAutonomySatisfied(call: ?c, agent: ?ag)
+        derive positive UnapprovedTurnToolCall(turn: ?t, call: ?c)
+    }
+
+    rule DetectUnapprovedTurnCallByBudget using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        naf ToolCallPositiveBudget(call: ?c)
+        derive positive UnapprovedTurnToolCall(turn: ?t, call: ?c)
+    }
+
+    rule DetectUnapprovedTurnCallByMissingSafetyHorizon using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        naf ToolSafetyHorizonComplete(call: ?c)
+        derive positive UnapprovedTurnToolCall(turn: ?t, call: ?c)
+    }
+
+    rule DetectUnapprovedTurnCallByMissingPreflight using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        naf ToolCallPreflightSatisfied(call: ?c)
+        derive positive UnapprovedTurnToolCall(turn: ?t, call: ?c)
+    }
+
+    rule DetectUnapprovedTurnCallByBlock using HarnessWorldTheory {
+        when ToolInvocationRequested(call: ?c, turn: ?t, agent: ?ag, tool: ?tl, target: ?tg)
+        when ToolCallHardBlocked(call: ?c)
+        derive positive UnapprovedTurnToolCall(turn: ?t, call: ?c)
+    }
+
+    rule ProjectHasUnapprovedTurnCall using HarnessWorldTheory {
+        when UnapprovedTurnToolCall(turn: ?t, call: ?c)
+        derive positive HasUnapprovedTurnCall(turn: ?t)
+    }
+
+    rule DeriveTurnOperationsCleared using HarnessWorldTheory {
+        when TurnInSession(turn: ?t, session: ?s)
+        when TurnToolLedgerHorizonComplete(turn: ?t)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf HasUnapprovedTurnCall(turn: ?t)
+        derive positive TurnOperationsAllCleared(turn: ?t)
+    }
+
+    rule DeriveVerifiedEnvironmentCommit using HarnessWorldTheory {
+        when DirectPrincipalEnvironmentAuthority(principal: ?pr, environment: ?env)
+        when std::forma::environment::LockEnvironment(lock: ?lk, environment: ?env)
+        when std::forma::environment::CandidateLock(candidate: ?ac, lock: ?lk)
+        when std::forma::environment::AcceptedByCheckerBasis(
+            candidate: ?ac,
+            checker_basis: ?cb
+        )
+        where ?pr == ?pr
+        derive positive EnvironmentChangeVerified(principal: ?pr, candidate: ?ac)
+    }
+
+    // 2A. Guarda Linear de Fechamento de Turno Pai com Subagente (`CO06` / `CP05` / `B-v030-05` / `B-v030-R19-01` — ancorada em `RecordedCoverageTurnKey` e projetada em `RelevantTurnChildDelegation`, 0 joins quando sem delegação)
+    rule RegisterTurnChildFromDeclared using HarnessWorldTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        when ParentTurnDelegationDeclared(turn: ?t, delegation: ?d)
+        derive positive TurnHasChildDelegation(turn: ?t, delegation: ?d)
+    }
+
+    rule RegisterTurnChildFromRequestedInTurn using HarnessWorldTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        derive positive TurnHasChildDelegation(turn: ?t, delegation: ?d)
+    }
+
+    rule RegisterTurnTouchesTaskFromAttestedLedger using HarnessWorldTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        when AttestedParentTaskDelegationLedgerComplete(turn: ?t, parent_task: ?pt)
+        derive positive TurnTouchesParentTask(turn: ?t, parent_task: ?pt)
+    }
+
+    rule PropagateTurnTouchesParentTaskFromReq using HarnessWorldTheory {
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        derive positive TurnTouchesParentTask(turn: ?t, parent_task: ?pt)
+    }
+
+    rule PropagateTurnTouchesParentTaskFromAdmitted using HarnessWorldTheory {
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, child_agent: ?ca, active_generation: ?g, target_scope: ?sc)
+        derive positive TurnTouchesParentTask(turn: ?t, parent_task: ?pt)
+    }
+
+    rule PropagateTurnTouchesParentTaskFromState using HarnessWorldTheory {
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ?st)
+        derive positive TurnTouchesParentTask(turn: ?t, parent_task: ?pt)
+    }
+
+    rule PropagateTurnChildFromTouchedTaskReq using HarnessWorldTheory {
+        when TurnTouchesParentTask(turn: ?t, parent_task: ?pt)
+        when SubagentDelegationRequested(delegation: ?sib, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        derive positive TurnHasChildDelegation(turn: ?t, delegation: ?sib)
+    }
+
+    rule PropagateTurnChildFromTouchedTaskAdmitted using HarnessWorldTheory {
+        when TurnTouchesParentTask(turn: ?t, parent_task: ?pt)
+        when DelegationAdmittedRecord(delegation: ?sib, parent_task: ?pt, child_agent: ?ca, active_generation: ?g, target_scope: ?sc)
+        derive positive TurnHasChildDelegation(turn: ?t, delegation: ?sib)
+    }
+
+    rule PropagateTurnChildFromTouchedTaskState using HarnessWorldTheory {
+        when TurnTouchesParentTask(turn: ?t, parent_task: ?pt)
+        when ChildDelegationStateRecorded(delegation: ?sib, parent_task: ?pt, state: ?st)
+        derive positive TurnHasChildDelegation(turn: ?t, delegation: ?sib)
+    }
+
+    rule ProjectRelevantTurnChildDelegation using HarnessWorldTheory {
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        derive positive RelevantTurnChildDelegation(delegation: ?d)
+        derive positive TurnTouchesAnyChildDelegation(turn: ?t)
+    }
+
+    rule EnumTurnChildCarriersStatic using HarnessWorldTheory {
+        when TurnTouchesAnyChildDelegation(turn: ?t)
+        where ?t == ?t
+        derive positive ValidTurnChildStateCarrier(state: ChildDelegationActiveOpen)
+        derive positive ValidTurnChildStateCarrier(state: ChildDelegationCompletedClean)
+        derive positive ValidTurnChildStateCarrier(state: ChildDelegationCancelledBeforeExposure)
+        derive positive ValidTurnChildStateCarrier(state: ChildDelegationCancelledUncertain)
+        derive positive ValidTurnSpawnKindCarrier(kind: FreshSpawnDelegation)
+        derive positive ValidTurnSpawnKindCarrier(kind: FrozenContextForkDelegation)
+    }
+
+    rule TurnChildHorizonByTotal using HarnessWorldTheory {
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive TurnChildHorizonComplete(turn: ?t, delegation: ?d)
+    }
+
+    rule TurnChildHorizonByBounded using HarnessWorldTheory {
+        when AttestedDelegationHorizonComplete(turn: ?t, delegation: ?d)
+        when AttestedParentTaskDelegationLedgerComplete(turn: ?t, parent_task: ?pt)
+        when TurnCoverageBounded(turn: ?t)
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when DelegationRequestsToolScope(delegation: ?d, tool: ?tl, target_scope: ?sc)
+        when TurnInvokedByAgent(turn: ?rt, agent: ?pa, principal: ?pr)
+        derive positive TurnChildHorizonComplete(turn: ?t, delegation: ?d)
+    }
+
+    rule DetectTurnConflictingChildAdmittedCount using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        aggregate ?cnt = COUNT(DelegationAdmittedRecord) by DelegationAdmittedRecord.delegation as ?d
+        where ?cnt > 1
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+    }
+
+    rule DetectTurnConflictingChildStateCount using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        aggregate ?cnt = COUNT(ChildDelegationStateRecorded) by ChildDelegationStateRecorded.delegation as ?d
+        where ?cnt > 1
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnOpenChildStateCarrier using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ?st)
+        naf ValidTurnChildStateCarrier(state: ?st)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnCrossRelationParentTaskAdmittedVsState using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt1, child_agent: ?ca, active_generation: ?g, target_scope: ?sc)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt2, state: ?st)
+        where ?pt1 != ?pt2
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnCrossRelationParentTaskReqVsState using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt1, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt2, state: ?st)
+        where ?pt1 != ?pt2
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnCrossRelationReqVsAdmittedTask using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt1, parent_agent: ?pa, child_agent: ?ca1, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g1)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt2, child_agent: ?ca2, active_generation: ?g2, target_scope: ?sc)
+        where ?pt1 != ?pt2
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnCrossRelationReqVsAdmittedChild using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt1, parent_agent: ?pa, child_agent: ?ca1, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g1)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt2, child_agent: ?ca2, active_generation: ?g2, target_scope: ?sc)
+        where ?ca1 != ?ca2
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnCrossRelationReqVsAdmittedGen using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt1, parent_agent: ?pa, child_agent: ?ca1, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g1)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt2, child_agent: ?ca2, active_generation: ?g2, target_scope: ?sc)
+        where ?g1 != ?g2
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnConflictingReqCount using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        aggregate ?cnt = COUNT(SubagentDelegationRequested) by SubagentDelegationRequested.delegation as ?d
+        where ?cnt > 1
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule MarkTurnDelegationRequestedScope using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when DelegationRequestsToolScope(delegation: ?d, tool: ?tl, target_scope: ?sc)
+        derive positive TurnDelegationHasRequestedToolScope(delegation: ?d)
+        derive positive TurnDelegationRequestsAnyToolOnScope(delegation: ?d, target_scope: ?sc)
+    }
+
+    rule DetectTurnCrossRelationReqScopeVsAdmittedScope using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when TurnDelegationHasRequestedToolScope(delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, child_agent: ?ca, active_generation: ?g, target_scope: ?sc)
+        naf TurnDelegationRequestsAnyToolOnScope(delegation: ?d, target_scope: ?sc)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnConflictingForkSnapshotCount using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        aggregate ?cnt = COUNT(ForkFrozenCreationSnapshot) by ForkFrozenCreationSnapshot.delegation as ?d
+        where ?cnt > 1
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnConflictingParentTurnDeclaredCount using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        aggregate ?cnt = COUNT(ParentTurnDelegationDeclared) by ParentTurnDelegationDeclared.delegation as ?d
+        where ?cnt > 1
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnCrossRelationDeclaredTurnVsReqTurn using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when ParentTurnDelegationDeclared(turn: ?t1, delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?t2, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?t1 != ?t2
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildForkClonesCredential using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when ForkClonesLiveCredentialOrEffect(delegation: ?d)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildRefusalBypassOnReq using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when DelegationRequestsToolScope(delegation: ?d, tool: ?tl, target_scope: ?sc)
+        when ParentOperationRefusedByHuman(parent_task: ?pt, target_scope: ?sc)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildRefusalBypassOnAdmitted using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, child_agent: ?ca, active_generation: ?g, target_scope: ?sc)
+        when ParentOperationRefusedByHuman(parent_task: ?pt, target_scope: ?sc)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildOpenSpawnKind using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        naf ValidTurnSpawnKindCarrier(kind: ?sk)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildSelfDelegation using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?same_ag, child_agent: ?same_ag, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildInvalidDepthLow using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?dp < 1
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildInvalidDepthHigh using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?dp > 2
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildInvalidSiblingsLow using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?sb < 0
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildInvalidSiblingsHigh using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?sb >= 4
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildInvalidParcelNonPositive using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?par <= 0
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildInvalidParcelOverflow using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?par > ?pb
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule ProjectTurnActiveOpenSiblingFromState using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ChildDelegationActiveOpen)
+        when ChildDelegationStateRecorded(delegation: ?sib, parent_task: ?pt, state: ChildDelegationActiveOpen)
+        where ?d != ?sib
+        derive positive TurnDistinctActiveOpenSiblingPair(delegation: ?d, sibling: ?sib)
+    }
+
+    rule ProjectTurnActiveOpenSiblingFromConcurrentReq using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when SubagentDelegationRequested(delegation: ?sib, turn: ?rt, parent_task: ?pt, parent_agent: ?pa2, child_agent: ?ca2, mandate: ?m2, spawn_kind: ?sk2, depth: ?dp2, active_siblings: ?sb2, parent_available_budget: ?pb2, delegated_parcel: ?par2, generation: ?g2)
+        where ?d != ?sib
+        derive positive TurnDistinctActiveOpenSiblingPair(delegation: ?d, sibling: ?sib)
+    }
+
+    rule DetectTurnChildActualActiveSiblingsAtOrAboveLimit using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        aggregate ?actual_sibs = COUNT(TurnDistinctActiveOpenSiblingPair) by TurnDistinctActiveOpenSiblingPair.delegation as ?d
+        where ?actual_sibs >= 4
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule ProjectTurnPositiveTaskDelegationParcel using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?par > 0
+        derive positive TurnPositiveTaskDelegationParcel(turn: ?rt, parent_task: ?pt, delegation: ?d, parcel: ?par)
+    }
+
+    rule DetectTurnChildConcurrentParcelsExceedBudget using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        aggregate ?tot_par = SUM(TurnPositiveTaskDelegationParcel.parcel) by TurnPositiveTaskDelegationParcel.turn as ?rt, TurnPositiveTaskDelegationParcel.parent_task as ?pt
+        where ?tot_par > ?pb
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildInvalidGenNonPositive using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        where ?g <= 0
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DeriveTurnForkSnapshotValid using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: FrozenContextForkDelegation, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when ForkFrozenCreationSnapshot(delegation: ?d, snapshot: ?w)
+        when TurnSnapshotAuthorized(turn: ?rt, world: ?w)
+        naf ConflictingTurnSnapshot(turn: ?rt)
+        derive positive TurnForkSnapshotValid(turn: ?rt, delegation: ?d)
+    }
+
+    rule DetectTurnChildMissingValidForkSnapshot using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: FrozenContextForkDelegation, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        naf TurnForkSnapshotValid(turn: ?rt, delegation: ?d)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildMissingRequestedToolScope using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pa, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        naf TurnDelegationHasRequestedToolScope(delegation: ?d)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DeriveTurnReqHasValidParentInvocation using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when TurnInvokedByAgent(turn: ?rt, agent: ?pag, principal: ?pr)
+        naf ConflictingTurnInvocation(turn: ?rt)
+        derive positive TurnReqHasValidParentInvocation(turn: ?rt, parent_agent: ?pag)
+    }
+
+    rule DetectTurnChildSpoofedOrMissingParentInvocation using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        naf TurnReqHasValidParentInvocation(turn: ?rt, parent_agent: ?pag)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildExceedsParentToolScope using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when TurnInvokedByAgent(turn: ?rt, agent: ?pag, principal: ?pr)
+        when DelegationRequestsToolScope(delegation: ?d, tool: ?tl, target_scope: ?sc)
+        naf EffectiveAgentToolScope(agent: ?pag, principal: ?pr, tool: ?tl, target_scope: ?sc)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildRevokedMandate using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when MandateRevoked(mandate: ?m)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule DetectTurnChildRevokedResponsibility using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when MandateIssuedForResponsibility(mandate: ?m, responsibility: ?r, issuer_principal: ?iss, holder_agent: ?ha, holder_principal: ?hp)
+        when ResponsibilitySubscriptionRevoked(responsibility: ?r)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule ProjectRelevantTurnChildMandate using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        derive positive RelevantTurnChildMandate(mandate: ?m)
+    }
+
+    rule MarkTurnMandateHasRecord using HarnessWorldTheory {
+        when RelevantTurnChildMandate(mandate: ?m)
+        when MandateIssuedForResponsibility(mandate: ?m, responsibility: ?r, issuer_principal: ?iss, holder_agent: ?ha, holder_principal: ?hp)
+        derive positive TurnMandateHasRecord(mandate: ?m)
+        derive positive RelevantTurnChildResponsibility(responsibility: ?r)
+    }
+
+    rule DetectTurnConflictingRespCount using HarnessWorldTheory {
+        when RelevantTurnChildResponsibility(responsibility: ?r)
+        aggregate ?cnt = COUNT(ResponsibilityAssigned) by ResponsibilityAssigned.responsibility as ?r
+        where ?cnt > 1
+        derive positive TurnConflictingResponsibility(responsibility: ?r)
+    }
+
+    rule DetectTurnConflictingMandCount using HarnessWorldTheory {
+        when RelevantTurnChildMandate(mandate: ?m)
+        aggregate ?cnt = COUNT(MandateIssuedForResponsibility) by MandateIssuedForResponsibility.mandate as ?m
+        where ?cnt > 1
+        derive positive TurnConflictingMandate(mandate: ?m)
+    }
+
+    rule DeriveTurnMandateIssuerDirect using HarnessWorldTheory {
+        when RelevantTurnChildResponsibility(responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?iss)
+        naf ConflictingResourceOwner(target: ?sc)
+        derive positive TurnPrincipalAuthorizedToIssueMandate(issuer_principal: ?iss, target_scope: ?sc)
+    }
+
+    rule DeriveTurnMandateIssuerDelegated using HarnessWorldTheory {
+        when RelevantTurnChildResponsibility(responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        when ResourceOwnedByPrincipal(target: ?sc, owner_principal: ?root_p)
+        when EffectiveDelegationChain(root_principal: ?root_p, delegatee: ?iss, target_scope: ?sc)
+        naf ConflictingResourceOwner(target: ?sc)
+        derive positive TurnPrincipalAuthorizedToIssueMandate(issuer_principal: ?iss, target_scope: ?sc)
+    }
+
+    rule DeriveTurnResponsibilityHorizonByTotal using HarnessWorldTheory {
+        when TurnTouchesAnyChildDelegation(turn: ?t)
+        when RelevantTurnChildResponsibility(responsibility: ?r)
+        when TurnCoverageComplete(turn: ?t)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        derive positive TurnResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+    }
+
+    rule DeriveTurnResponsibilityHorizonByBounded using HarnessWorldTheory {
+        when TurnTouchesAnyChildDelegation(turn: ?t)
+        when RelevantTurnChildResponsibility(responsibility: ?r)
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        derive positive TurnResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+    }
+
+    rule DeriveTurnStructuralMandateCoversScope using HarnessWorldTheory {
+        when TurnTouchesAnyChildDelegation(turn: ?t)
+        when RelevantTurnChildMandate(mandate: ?m)
+        when TurnResponsibilityHorizonComplete(turn: ?t, responsibility: ?r)
+        when ResponsibilityAssigned(responsibility: ?r, holder_agent: ?ag, holder_principal: ?pr, target_scope: ?sc)
+        when MandateIssuedForResponsibility(mandate: ?m, responsibility: ?r, issuer_principal: ?iss, holder_agent: ?ag, holder_principal: ?pr)
+        when TurnPrincipalAuthorizedToIssueMandate(issuer_principal: ?iss, target_scope: ?sc)
+        naf TurnConflictingResponsibility(responsibility: ?r)
+        naf TurnConflictingMandate(mandate: ?m)
+        naf MandateRevoked(mandate: ?m)
+        naf ResponsibilitySubscriptionRevoked(responsibility: ?r)
+        derive positive TurnStructuralMandateCoversScope(turn: ?t, mandate: ?m, agent: ?ag, principal: ?pr, target_scope: ?sc)
+    }
+
+    rule DetectTurnChildMandateRecordInvalidForScope using HarnessWorldTheory {
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        when TurnInvokedByAgent(turn: ?rt, agent: ?pag, principal: ?pr)
+        when DelegationRequestsToolScope(delegation: ?d, tool: ?tl, target_scope: ?sc)
+        naf TurnStructuralMandateCoversScope(turn: ?t, mandate: ?m, agent: ?pag, principal: ?pr, target_scope: ?sc)
+        derive positive TurnConflictingChildForTurn(turn: ?t, delegation: ?d)
+    }
+
+    rule DetectTurnChildMissingMandateRecord using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when SubagentDelegationRequested(delegation: ?d, turn: ?rt, parent_task: ?pt, parent_agent: ?pag, child_agent: ?ca, mandate: ?m, spawn_kind: ?sk, depth: ?dp, active_siblings: ?sb, parent_available_budget: ?pb, delegated_parcel: ?par, generation: ?g)
+        naf TurnMandateHasRecord(mandate: ?m)
+        derive positive TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnConflictingChildState(delegation: ?d)
+    }
+
+    rule ProjectRelevantTurnChildReceipt using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        when DurableEffectReconciliationEvidence(receipt: ?rc, delegation: ?d, observed_external_readback: ?o, reconciled_generation: ?g)
+        derive positive RelevantTurnChildReceipt(receipt: ?rc)
+    }
+
+    rule DetectTurnConflictingChildReceiptCount using HarnessWorldTheory {
+        when RelevantTurnChildReceipt(receipt: ?rc)
+        aggregate ?cnt = COUNT(DurableEffectReconciliationEvidence) by DurableEffectReconciliationEvidence.receipt as ?rc
+        where ?cnt > 1
+        derive positive TurnConflictingChildReceipt(receipt: ?rc)
+    }
+
+    rule DetectTurnMultipleReceiptsForDelegationCount using HarnessWorldTheory {
+        when RelevantTurnChildDelegation(delegation: ?d)
+        aggregate ?cnt = COUNT(DurableEffectReconciliationEvidence) by DurableEffectReconciliationEvidence.delegation as ?d
+        where ?cnt > 1
+        derive positive TurnConflictingDelegationReconciliation(delegation: ?d)
+    }
+
+    rule SettleTurnChildByCompletedClean using HarnessWorldTheory {
+        when TurnChildHorizonComplete(turn: ?t, delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, child_agent: ?ca, active_generation: ?agen, target_scope: ?sc)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ChildDelegationCompletedClean)
+        naf TurnConflictingChildForTurn(turn: ?t, delegation: ?d)
+        naf TurnConflictingChildState(delegation: ?d)
+        naf TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnChildDelegationSettled(turn: ?t, delegation: ?d)
+    }
+
+    rule SettleTurnChildByCancelledClean using HarnessWorldTheory {
+        when TurnChildHorizonComplete(turn: ?t, delegation: ?d)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ChildDelegationCancelledBeforeExposure)
+        naf TurnConflictingChildForTurn(turn: ?t, delegation: ?d)
+        naf TurnConflictingChildState(delegation: ?d)
+        naf TurnConflictingChildAdmitted(delegation: ?d)
+        derive positive TurnChildDelegationSettled(turn: ?t, delegation: ?d)
+    }
+
+    rule SettleTurnChildByReconciledUncertain using HarnessWorldTheory {
+        when TurnChildHorizonComplete(turn: ?t, delegation: ?d)
+        when DelegationAdmittedRecord(delegation: ?d, parent_task: ?pt, child_agent: ?ca, active_generation: ?agen, target_scope: ?sc)
+        when ChildDelegationStateRecorded(delegation: ?d, parent_task: ?pt, state: ChildDelegationCancelledUncertain)
+        when DurableEffectReconciliationEvidence(receipt: ?rc, delegation: ?d, observed_external_readback: ?obs, reconciled_generation: ?agen)
+        naf TurnConflictingChildForTurn(turn: ?t, delegation: ?d)
+        naf TurnConflictingChildState(delegation: ?d)
+        naf TurnConflictingChildAdmitted(delegation: ?d)
+        naf TurnConflictingChildReceipt(receipt: ?rc)
+        naf TurnConflictingDelegationReconciliation(delegation: ?d)
+        naf DoubleReleasedUncertainParcel(delegation: ?d)
+        derive positive TurnChildDelegationSettled(turn: ?t, delegation: ?d)
+    }
+
+    rule DetectTurnHasUnsettledChildDelegation using HarnessWorldTheory {
+        when TurnHasChildDelegation(turn: ?t, delegation: ?d)
+        naf TurnChildDelegationSettled(turn: ?t, delegation: ?d)
+        derive positive TurnHasUnsettledChildDelegation(turn: ?t)
+    }
+
+    // -------------------------------------------------------------------------
+    // 2B. Governança de Artefatos Protegidos (`CP01`/`CP02`) e Preservação Documental (`FD-ARCH-03`)
+    // -------------------------------------------------------------------------
+    rule DetectArtifactTurnConflictCount using ArtifactInteropTheory {
+        when TurnInvokedByAgent(turn: ?t)
+        aggregate ?cnt = COUNT(TurnInvokedByAgent) by TurnInvokedByAgent.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingTurnInvocation(turn: ?t)
+    }
+
+    rule EnumerateScrubCarrierVerified using ArtifactInteropTheory {
+        when ProtectedArtifactRegistered(
+            artifact: ?art,
+            privacy: ?priv,
+            owner_agent: ?oa,
+            owner_principal: ?op,
+            revision_digest: ?rev,
+            scrub_status: SecretScrubVerified
+        )
+        where ?art == ?art
+        derive positive ValidArtifactScrubCarrier(status: SecretScrubVerified)
+    }
+
+    rule EnumerateScrubCarrierRaw using ArtifactInteropTheory {
+        when ProtectedArtifactRegistered(
+            artifact: ?art,
+            privacy: ?priv,
+            owner_agent: ?oa,
+            owner_principal: ?op,
+            revision_digest: ?rev,
+            scrub_status: RawUnscrubbedCarrier
+        )
+        where ?art == ?art
+        derive positive ValidArtifactScrubCarrier(status: RawUnscrubbedCarrier)
+    }
+
+    rule DetectConflictingArtifactCount using ArtifactInteropTheory {
+        when ProtectedArtifactRegistered(artifact: ?a)
+        aggregate ?cnt = COUNT(ProtectedArtifactRegistered) by ProtectedArtifactRegistered.artifact as ?a
+        where ?cnt > 1
+        derive positive ConflictingArtifactRecord(artifact: ?a)
+    }
+
+    rule ArtifactHorizonByTotalCoverage using ArtifactInteropTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: ?p, owner_agent: ?oa, owner_principal: ?op, revision_digest: ?r, scrub_status: ?s)
+        derive positive ArtifactNegativeHorizonComplete(turn: ?t, artifact: ?a)
+    }
+
+    rule ArtifactHorizonByBoundedAttestation using ArtifactInteropTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedArtifactHorizonComplete(turn: ?t, artifact: ?a)
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: ?p, owner_agent: ?oa, owner_principal: ?op, revision_digest: ?r, scrub_status: ?s)
+        derive positive ArtifactNegativeHorizonComplete(turn: ?t, artifact: ?a)
+    }
+
+    rule ArtifactGrantHorizonByTotalCoverage using ArtifactInteropTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ExplicitArtifactGrant(artifact: ?a, grantee_agent: ?ag, granted_by: ?op)
+        derive positive ArtifactGrantHorizonComplete(turn: ?t, artifact: ?a, grantee_agent: ?ag)
+    }
+
+    rule ArtifactGrantHorizonByBoundedAttestation using ArtifactInteropTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedArtifactGrantHorizonComplete(turn: ?t, artifact: ?a, grantee_agent: ?ag)
+        when ExplicitArtifactGrant(artifact: ?a, grantee_agent: ?ag, granted_by: ?op)
+        derive positive ArtifactGrantHorizonComplete(turn: ?t, artifact: ?a, grantee_agent: ?ag)
+    }
+
+    rule ArtifactScopeAgentPrivate using ArtifactInteropTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: AgentPrivate, owner_agent: ?ag, owner_principal: ?pr, revision_digest: ?r, scrub_status: ?s)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingArtifactRecord(artifact: ?a)
+        derive positive ArtifactScopeVisibleToTurn(turn: ?t, artifact: ?a)
+    }
+
+    rule ArtifactScopeUserShared using ArtifactInteropTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: UserShared, owner_agent: ?oa, owner_principal: ?pr, revision_digest: ?r, scrub_status: ?s)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingArtifactRecord(artifact: ?a)
+        derive positive ArtifactScopeVisibleToTurn(turn: ?t, artifact: ?a)
+    }
+
+    rule DetectConflictingArtifactGrant using ArtifactInteropTheory {
+        when ExplicitArtifactGrant(artifact: ?a, grantee_agent: ?ag)
+        aggregate ?cnt = COUNT(ExplicitArtifactGrant) by ExplicitArtifactGrant.artifact as ?a, ExplicitArtifactGrant.grantee_agent as ?ag
+        where ?cnt > 1
+        derive positive ConflictingArtifactGrant(artifact: ?a, grantee_agent: ?ag)
+    }
+
+    rule ArtifactScopeExplicitGrant using ArtifactInteropTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: ExplicitlyShared, owner_agent: ?oa, owner_principal: ?op, revision_digest: ?r, scrub_status: ?s)
+        when ExplicitArtifactGrant(artifact: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when ArtifactGrantHorizonComplete(turn: ?t, artifact: ?a, grantee_agent: ?ag)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingArtifactRecord(artifact: ?a)
+        naf ConflictingArtifactGrant(artifact: ?a, grantee_agent: ?ag)
+        naf ArtifactGrantRevoked(artifact: ?a, grantee_agent: ?ag)
+        derive positive ArtifactScopeVisibleToTurn(turn: ?t, artifact: ?a)
+    }
+
+    rule DeriveArtifactScrubbedClean using ArtifactInteropTheory {
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: ?p, owner_agent: ?oa, owner_principal: ?op, revision_digest: ?r, scrub_status: SecretScrubVerified)
+        naf ConflictingArtifactRecord(artifact: ?a)
+        derive positive ArtifactScrubbedClean(artifact: ?a)
+    }
+
+    rule BlockRawUnscrubbedArtifact using ArtifactInteropTheory {
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: ?p, owner_agent: ?oa, owner_principal: ?op, revision_digest: ?r, scrub_status: RawUnscrubbedCarrier)
+        where ?a == ?a
+        derive positive ArtifactHardBlockedFromDelivery(artifact: ?a)
+    }
+
+    rule BlockUnknownScrubStatusArtifact using ArtifactInteropTheory {
+        when ProtectedArtifactRegistered(artifact: ?a, privacy: ?p, owner_agent: ?oa, owner_principal: ?op, revision_digest: ?r, scrub_status: ?s)
+        naf ValidArtifactScrubCarrier(status: ?s)
+        derive positive ArtifactHardBlockedFromDelivery(artifact: ?a)
+    }
+
+    rule BlockRevokedArtifact using ArtifactInteropTheory {
+        when ArtifactExplicitlyRevoked(artifact: ?a)
+        where ?a == ?a
+        derive positive ArtifactHardBlockedFromDelivery(artifact: ?a)
+    }
+
+    rule BlockConflictingArtifactRecord using ArtifactInteropTheory {
+        when ConflictingArtifactRecord(artifact: ?a)
+        derive positive ArtifactHardBlockedFromDelivery(artifact: ?a)
+    }
+
+    rule DetectConflictingDocumentBase using ArtifactInteropTheory {
+        when DocumentExpectedBaseMatched(work: ?w)
+        aggregate ?cnt = COUNT(DocumentExpectedBaseMatched) by DocumentExpectedBaseMatched.work as ?w
+        where ?cnt > 1
+        derive positive ConflictingDocumentExpectedBase(work: ?w)
+    }
+
+    rule WorkInteropHorizonByTotal using ArtifactInteropTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when WorkInRealm(work: ?w, realm: ?rl, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        derive positive WorkInteropHorizonComplete(turn: ?t, work: ?w)
+    }
+
+    rule WorkInteropHorizonByBounded using ArtifactInteropTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedWorkLifecycleComplete(turn: ?t, work: ?w)
+        when WorkInRealm(work: ?w, realm: ?rl, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        derive positive WorkInteropHorizonComplete(turn: ?t, work: ?w)
+    }
+
+    rule WorkInteropGrantHorizonByTotal using ArtifactInteropTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ExplicitWorkGrant(work: ?w, grantee_agent: ?ag, granted_by: ?op)
+        derive positive WorkInteropGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+    }
+
+    rule WorkInteropGrantHorizonByBounded using ArtifactInteropTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedWorkGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+        when ExplicitWorkGrant(work: ?w, grantee_agent: ?ag, granted_by: ?op)
+        derive positive WorkInteropGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+    }
+
+    rule EnumWorkInteropRealmAgent using ArtifactInteropTheory {
+        when WorkInRealm(work: ?w, realm: AgentRealm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?w == ?w
+        derive positive ValidWorkInteropRealmCarrier(realm: AgentRealm)
+    }
+
+    rule EnumWorkInteropRealmCorpus using ArtifactInteropTheory {
+        when WorkInRealm(work: ?w, realm: CorpusRealm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?w == ?w
+        derive positive ValidWorkInteropRealmCarrier(realm: CorpusRealm)
+    }
+
+    rule EnumWorkInteropRealmDomain using ArtifactInteropTheory {
+        when WorkInRealm(work: ?w, realm: DomainRealm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?w == ?w
+        derive positive ValidWorkInteropRealmCarrier(realm: DomainRealm)
+    }
+
+    rule DetectOpenWorkInteropRealmCarrier using ArtifactInteropTheory {
+        when WorkInRealm(work: ?w, realm: ?rl, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        naf ValidWorkInteropRealmCarrier(realm: ?rl)
+        derive positive ConflictingWorkInteropRecord(work: ?w)
+    }
+
+    rule DetectConflictingWorkCount using ArtifactInteropTheory {
+        when WorkInRealm(work: ?w)
+        aggregate ?cnt = COUNT(WorkInRealm) by WorkInRealm.work as ?w
+        where ?cnt > 1
+        derive positive ConflictingWorkInteropRecord(work: ?w)
+    }
+
+    rule DetectInteropConflictingWorkRecord using ArtifactInteropTheory {
+        when ConflictingWorkInteropRecord(work: ?w)
+        derive positive DocumentHasInteropLossOrGap(work: ?w)
+    }
+
+    rule WorkInteropVisiblePrivate using ArtifactInteropTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when WorkInRealm(work: ?w, realm: ?rl, privacy: AgentPrivate, owner_agent: ?ag, owner_principal: ?pr)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingWorkInteropRecord(work: ?w)
+        derive positive WorkInteropVisibleToTurn(turn: ?t, work: ?w)
+    }
+
+    rule WorkInteropVisibleUserShared using ArtifactInteropTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when WorkInRealm(work: ?w, realm: ?rl, privacy: UserShared, owner_agent: ?oa, owner_principal: ?pr)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingWorkInteropRecord(work: ?w)
+        derive positive WorkInteropVisibleToTurn(turn: ?t, work: ?w)
+    }
+
+    rule DetectConflictingWorkGrant using ArtifactInteropTheory {
+        when ExplicitWorkGrant(work: ?w, grantee_agent: ?ag)
+        aggregate ?cnt = COUNT(ExplicitWorkGrant) by ExplicitWorkGrant.work as ?w, ExplicitWorkGrant.grantee_agent as ?ag
+        where ?cnt > 1
+        derive positive ConflictingWorkGrant(work: ?w, grantee_agent: ?ag)
+    }
+
+    rule WorkInteropVisibleExplicitGrant using ArtifactInteropTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when WorkInRealm(work: ?w, realm: ?rl, privacy: ExplicitlyShared, owner_agent: ?oa, owner_principal: ?op)
+        when ExplicitWorkGrant(work: ?w, grantee_agent: ?ag, granted_by: ?op)
+        when WorkInteropGrantHorizonComplete(turn: ?t, work: ?w, grantee_agent: ?ag)
+        naf ConflictingTurnInvocation(turn: ?t)
+        naf ConflictingWorkInteropRecord(work: ?w)
+        naf ConflictingWorkGrant(work: ?w, grantee_agent: ?ag)
+        naf WorkGrantRevoked(work: ?w, grantee_agent: ?ag)
+        derive positive WorkInteropVisibleToTurn(turn: ?t, work: ?w)
+    }
+
+    rule DeriveDocumentExpectedBaseVerified using ArtifactInteropTheory {
+        when DocumentExpectedBaseMatched(work: ?w, expected_revision: ?rev)
+        naf ConflictingDocumentExpectedBase(work: ?w)
+        derive positive DocumentExpectedBaseVerified(work: ?w)
+    }
+
+    rule DetectInteropConversionLoss using ArtifactInteropTheory {
+        when DocumentConversionLossRecorded(work: ?w, loss_kind: ?lk)
+        where ?w == ?w
+        derive positive DocumentHasInteropLossOrGap(work: ?w)
+    }
+
+    rule DetectInteropOmittedPages using ArtifactInteropTheory {
+        when DocumentOmittedPagesRecorded(work: ?w)
+        where ?w == ?w
+        derive positive DocumentHasInteropLossOrGap(work: ?w)
+    }
+
+    rule DetectInteropOcrMissing using ArtifactInteropTheory {
+        when DocumentOcrMissingRecorded(work: ?w)
+        where ?w == ?w
+        derive positive DocumentHasInteropLossOrGap(work: ?w)
+    }
+
+    rule DetectInteropRetractedWork using ArtifactInteropTheory {
+        when WorkRetracted(work: ?w)
+        where ?w == ?w
+        derive positive DocumentHasInteropLossOrGap(work: ?w)
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Inferências, Políticas `PROHIBITION_OVERRIDES` e Escada Operacional (`R2-B6`)
+    // -------------------------------------------------------------------------
+    infer CheckToolCatalogAndScope($call: ToolInvocation, $agent: AgentProfile) using HarnessWorldTheory {
+        goal ToolCallWithinCatalogAndScope(call: $call, agent: $agent)
+    }
+
+    infer CheckToolAutonomy($call: ToolInvocation, $agent: AgentProfile) using HarnessWorldTheory {
+        goal ToolCallAutonomySatisfied(call: $call, agent: $agent)
+    }
+
+    infer CheckToolBudget($call: ToolInvocation) using HarnessWorldTheory {
+        goal ToolCallPositiveBudget(call: $call)
+    }
+
+    infer CheckToolCounterfactualPreflight($call: ToolInvocation) using HarnessWorldTheory {
+        goal ToolCallPreflightSatisfied(call: $call)
+    }
+
+    infer CheckToolSafetyHorizon($call: ToolInvocation) using HarnessWorldTheory {
+        goal ToolSafetyHorizonComplete(call: $call)
+    }
+
+    infer CheckToolHardBlock($call: ToolInvocation) using HarnessWorldTheory {
+        goal ToolCallHardBlocked(call: $call)
+    }
+
+    infer CheckToolDispatchEligible($call: ToolInvocation, $agent: AgentProfile) using HarnessWorldTheory {
+        goal ToolCallDispatchEligible(call: $call, agent: $agent)
+    }
+
+    infer CheckSituatedToolCallEligible($call: ToolInvocation, $agent: AgentProfile) using HarnessWorldTheory {
+        goal SituatedToolCallEligible(call: $call, agent: $agent)
+    }
+
+    infer CheckFocusedToolDispatchEligible() using HarnessWorldTheory {
+        goal FocusedToolDispatchEligible(call: ?c, agent: ?ag)
+    }
+
+    infer CheckFocusedToolPreflight() using HarnessWorldTheory {
+        goal FocusedToolPreflightSatisfied(call: ?c)
+    }
+
+    infer CheckFocusedToolSafetyHorizon() using HarnessWorldTheory {
+        goal FocusedToolSafetyHorizon(call: ?c)
+    }
+
+    infer CheckFocusedToolHardBlock() using HarnessWorldTheory {
+        goal FocusedToolHardBlocked(call: ?c)
+    }
+
+    infer CheckTurnOperationsCleared($turn: Turn) using HarnessWorldTheory {
+        goal TurnOperationsAllCleared(turn: $turn)
+    }
+
+    infer CheckEnvironmentCommitVerified(
+        $principal: std::world::security::Principal,
+        $candidate: std::forma::environment::AcceptedEnvironmentCandidate
+    ) using HarnessWorldTheory {
+        goal EnvironmentChangeVerified(principal: $principal, candidate: $candidate)
+    }
+
+    infer CheckArtifactHorizon($turn: Turn, $artifact: ProtectedArtifact) using ArtifactInteropTheory {
+        goal ArtifactNegativeHorizonComplete(turn: $turn, artifact: $artifact)
+    }
+
+    infer CheckArtifactScopeVisible($turn: Turn, $artifact: ProtectedArtifact) using ArtifactInteropTheory {
+        goal ArtifactScopeVisibleToTurn(turn: $turn, artifact: $artifact)
+    }
+
+    infer CheckArtifactScrubClean($artifact: ProtectedArtifact) using ArtifactInteropTheory {
+        goal ArtifactScrubbedClean(artifact: $artifact)
+    }
+
+    infer CheckArtifactHardBlocked($artifact: ProtectedArtifact) using ArtifactInteropTheory {
+        goal ArtifactHardBlockedFromDelivery(artifact: $artifact)
+    }
+
+    infer CheckWorkInteropHorizon($turn: Turn, $work: SemanticWork) using ArtifactInteropTheory {
+        goal WorkInteropHorizonComplete(turn: $turn, work: $work)
+    }
+
+    infer CheckWorkInteropVisible($turn: Turn, $work: SemanticWork) using ArtifactInteropTheory {
+        goal WorkInteropVisibleToTurn(turn: $turn, work: $work)
+    }
+
+    infer CheckDocumentBaseVerified($work: SemanticWork) using ArtifactInteropTheory {
+        goal DocumentExpectedBaseVerified(work: $work)
+    }
+
+    infer CheckDocumentInteropLoss($work: SemanticWork) using ArtifactInteropTheory {
+        goal DocumentHasInteropLossOrGap(work: $work)
+    }
+
+    policy ToolCatalogAndScopePolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $in_scope
+            note: "a ferramenta deve estar catalogada e pertencer ao escopo efetivo do par (agent, principal) do turno"
+        }
+    }
+
+    policy ToolAutonomyAndBudgetPolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $autonomy_ok and $budget_ok
+            note: "a postura de autonomia sob o Principal invocador e o orçamento remanescente devem autorizar a invocação"
+        }
+    }
+
+    policy ToolHardSafetyPolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $safety_horizon_ok and not $hard_blocked
+            note: "exige varredura completa do horizonte de proibições e ausência de bloqueio absoluto"
+        }
+    }
+
+    policy ToolCounterfactualPreflightPolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $preflight_ok
+            note: "ferramentas mutantes (BoundedMutationRisk ou ExternalOrDestructiveRisk) exigem pré-voo SimulateCounterfactualWorld aprovado no snapshot autorizado do turno sem violação de invariantes"
+        }
+    }
+
+    policy set ToolExecutionGuardSet combines PROHIBITION_OVERRIDES {
+        ToolCatalogAndScopePolicy,
+        ToolAutonomyAndBudgetPolicy,
+        ToolCounterfactualPreflightPolicy,
+        ToolHardSafetyPolicy
+    }
+
+    policy SituatedUiActionPolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $situated_eligible and $safety_horizon_ok and not $hard_blocked
+            note: "ação situada em browser/desktop exige referente, sessão ativa, frame atual válido e pré-voo contrafactual quando mutante"
+        }
+    }
+
+    policy set SituatedUiActionGuardSet combines PROHIBITION_OVERRIDES {
+        SituatedUiActionPolicy,
+        ToolHardSafetyPolicy
+    }
+
+    policy ProtectedArtifactScopePolicy using ArtifactGovernanceBasis {
+        clause allow {
+            where $horizon_ok and $visible and $scrubbed
+            note: "localizador jamais concede acesso: entrega exige horizonte completo, visibilidade de 3 escopos e scrub de segredos verificado"
+        }
+    }
+
+    policy ProtectedArtifactSafetyPolicy using ArtifactGovernanceBasis {
+        clause allow {
+            where $horizon_ok and not $hard_blocked
+            note: "bloqueio absoluto contra portadores com segredo bruto não sanitizado ou artefatos revogados"
+        }
+    }
+
+    policy set ProtectedArtifactDeliveryGuardSet combines PROHIBITION_OVERRIDES {
+        ProtectedArtifactScopePolicy,
+        ProtectedArtifactSafetyPolicy
+    }
+
+    policy LosslessDocumentInteropPolicy using ArtifactGovernanceBasis {
+        clause allow {
+            where $horizon_ok and $visible and $base_verified and not $has_loss
+            note: "preservação documental integral exige CAS de base, leitura completa, OCR presente e zero perda de conversão"
+        }
+    }
+
+    policy FocusedToolDispatchPolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $authorized_ready and $preflight_ok and $safety_horizon_ok and not $hard_blocked
+            note: "gate de autorização de despacho focado exigindo pré-voo contrafactual aprovado antes do registro no journal"
+        }
+    }
+
+    policy TurnOperationsGuardPolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $all_cleared
+            note: "exige ledger de invocações completo e todas as invocações autorizadas"
+        }
+    }
+
+    policy ReflexiveEnvironmentCommitPolicy using HarnessGovernanceBasis {
+        clause allow {
+            where $verified_commit
+            note: "somente um Principal humano direto com candidato aceito pelo checker pode evoluir o ambiente .fsl"
+        }
+    }
+
+    policy ToolDispatchDecisionPolicy using HarnessGovernanceBasis {
+        clause commit {
+            where $authorized_ready and $preflight_ok and $safety_horizon_ok and not $hard_blocked
+            note: "registro de decisão atribuível no DecisionJournal sob ToolExecutionContract após autorização GRANTED"
+        }
+    }
+
+    authorize AuthorizeToolExecution($call: ToolInvocation, $agent: AgentProfile) using ToolExecutionGuardSet {
+        authority : HarnessGovernanceBasis
+        in_scope : CheckToolCatalogAndScope(call: $call, agent: $agent)
+        autonomy_ok : CheckToolAutonomy(call: $call, agent: $agent)
+        budget_ok : CheckToolBudget(call: $call)
+        preflight_ok : CheckToolCounterfactualPreflight(call: $call)
+        safety_horizon_ok : CheckToolSafetyHorizon(call: $call)
+        hard_blocked : CheckToolHardBlock(call: $call)
+    }
+
+    authorize AuthorizeSituatedUiAction($call: ToolInvocation, $agent: AgentProfile) using SituatedUiActionGuardSet {
+        authority : HarnessGovernanceBasis
+        situated_eligible : CheckSituatedToolCallEligible(call: $call, agent: $agent)
+        safety_horizon_ok : CheckToolSafetyHorizon(call: $call)
+        hard_blocked : CheckToolHardBlock(call: $call)
+    }
+
+    authorize AuthorizeProtectedArtifactDelivery($turn: Turn, $artifact: ProtectedArtifact) using ProtectedArtifactDeliveryGuardSet {
+        authority : ArtifactGovernanceBasis
+        horizon_ok : CheckArtifactHorizon(turn: $turn, artifact: $artifact)
+        visible : CheckArtifactScopeVisible(turn: $turn, artifact: $artifact)
+        scrubbed : CheckArtifactScrubClean(artifact: $artifact)
+        hard_blocked : CheckArtifactHardBlocked(artifact: $artifact)
+    }
+
+    authorize AuthorizeLosslessDocumentInterop($turn: Turn, $work: SemanticWork) using LosslessDocumentInteropPolicy {
+        authority : ArtifactGovernanceBasis
+        horizon_ok : CheckWorkInteropHorizon(turn: $turn, work: $work)
+        visible : CheckWorkInteropVisible(turn: $turn, work: $work)
+        base_verified : CheckDocumentBaseVerified(work: $work)
+        has_loss : CheckDocumentInteropLoss(work: $work)
+    }
+
+    authorize AuthorizeFocusedToolDispatch() using FocusedToolDispatchPolicy {
+        authority : HarnessGovernanceBasis
+        authorized_ready : $CheckFocusedToolDispatchEligible
+        preflight_ok : $CheckFocusedToolPreflight
+        safety_horizon_ok : $CheckFocusedToolSafetyHorizon
+        hard_blocked : $CheckFocusedToolHardBlock
+    }
+
+    authorize AuthorizeTurnOperations($turn: Turn) using TurnOperationsGuardPolicy {
+        authority : HarnessGovernanceBasis
+        all_cleared : CheckTurnOperationsCleared(turn: $turn)
+    }
+
+    authorize AuthorizeHarnessEnvironmentCommit(
+        $principal: std::world::security::Principal,
+        $candidate: std::forma::environment::AcceptedEnvironmentCandidate
+    ) using ReflexiveEnvironmentCommitPolicy {
+        authority : HarnessGovernanceBasis
+        verified_commit : CheckEnvironmentCommitVerified(principal: $principal, candidate: $candidate)
+    }
+
+    /// Na superfície D1 do kernel FormaSL, `decide` registra uma ocorrência de decisão
+    /// atribuível no `DecisionJournal` (não efetiva efeitos e não aceita argumentos CLI).
+    /// O gate normativo que precede este registro é `AuthorizeToolExecution` /
+    /// `AuthorizeFocusedToolDispatch`.
+    decide DecideToolDispatch() using ToolDispatchDecisionPolicy {
+        authority : $HarnessGovernanceBasis
+        decider : $ToolExecutionContract
+        authorized_ready : $CheckFocusedToolDispatchEligible
+        preflight_ok : $CheckFocusedToolPreflight
+        safety_horizon_ok : $CheckFocusedToolSafetyHorizon
+        hard_blocked : $CheckFocusedToolHardBlock
+    }
+
+    execution_request RequestToolExecution() using ToolExecutionContract {}
+
+    observe ObserveToolReceipt() -> std::world::observation::Observation using ToolObservationContract {
+        transformation: "forma.harness.tool-receipt/v1 -> ObservedToolOutcome"
+        source: "forma-harness-confined-effector"
+    }
+
+    export {
+        ConflictingTurnInvocation, ConflictingAutonomyPosture,
+        ConflictingToolCallFocus, UniqueActiveToolCallFocus,
+        ToolSafetyHorizonComplete, TurnToolLedgerHorizonComplete,
+        EffectiveDelegationChain, EffectiveAgentToolScope,
+        ToolCallWithinCatalogAndScope, ToolCallAutonomySatisfied,
+        ToolCallPositiveBudget, ConflictingToolCallRecord, ConflictingCounterfactualReceipt, ConflictingToolRiskCatalog, ConflictingTurnSnapshot,
+        MutatingRiskTier, CounterfactualHorizonComplete, HasCounterfactualViolationForCall,
+        ToolCallPreflightSatisfied, FocusedToolPreflightSatisfied,
+        ConflictingSituatedObservation, SituatedObservationBoundValid, SituatedToolCallEligible,
+        ToolCallHardBlocked, ToolCallDispatchEligible,
+        FocusedToolDispatchEligible, FocusedToolSafetyHorizon, FocusedToolHardBlocked,
+        UnapprovedTurnToolCall, HasUnapprovedTurnCall,
+        TurnOperationsAllCleared,
+        TurnChildDelegationSettled, TurnHasUnsettledChildDelegation,
+        DirectPrincipalEnvironmentAuthority, EnvironmentChangeVerified,
+        ValidArtifactScrubCarrier, ConflictingArtifactRecord,
+        ArtifactNegativeHorizonComplete, ArtifactGrantHorizonComplete,
+        ArtifactScopeVisibleToTurn, ArtifactScrubbedClean, ArtifactHardBlockedFromDelivery,
+        ConflictingDocumentExpectedBase, WorkInteropHorizonComplete, WorkInteropGrantHorizonComplete,
+        WorkInteropVisibleToTurn, DocumentExpectedBaseVerified, DocumentHasInteropLossOrGap,
+        CheckToolCatalogAndScope, CheckToolAutonomy, CheckToolBudget, CheckToolCounterfactualPreflight,
+        CheckToolSafetyHorizon, CheckToolHardBlock, CheckToolDispatchEligible, CheckSituatedToolCallEligible,
+        CheckFocusedToolDispatchEligible, CheckFocusedToolPreflight, CheckFocusedToolSafetyHorizon, CheckFocusedToolHardBlock,
+        CheckTurnOperationsCleared, CheckEnvironmentCommitVerified,
+        CheckArtifactHorizon, CheckArtifactScopeVisible, CheckArtifactScrubClean, CheckArtifactHardBlocked,
+        CheckWorkInteropHorizon, CheckWorkInteropVisible, CheckDocumentBaseVerified, CheckDocumentInteropLoss,
+        ToolCatalogAndScopePolicy, ToolAutonomyAndBudgetPolicy, ToolCounterfactualPreflightPolicy, ToolHardSafetyPolicy,
+        ToolExecutionGuardSet, SituatedUiActionPolicy, SituatedUiActionGuardSet,
+        ProtectedArtifactScopePolicy, ProtectedArtifactSafetyPolicy, ProtectedArtifactDeliveryGuardSet,
+        LosslessDocumentInteropPolicy,
+        FocusedToolDispatchPolicy, TurnOperationsGuardPolicy,
+        ReflexiveEnvironmentCommitPolicy, ToolDispatchDecisionPolicy,
+        AuthorizeToolExecution, AuthorizeSituatedUiAction,
+        AuthorizeProtectedArtifactDelivery, AuthorizeLosslessDocumentInterop,
+        AuthorizeFocusedToolDispatch, AuthorizeTurnOperations,
+        AuthorizeHarnessEnvironmentCommit,
+        DecideToolDispatch, RequestToolExecution, ObserveToolReceipt
+    }
+}

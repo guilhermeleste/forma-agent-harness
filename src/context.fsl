@@ -1,0 +1,2883 @@
+/// Forma Agent Harness — Curadoria Determinística de Contexto Sem RAG e Sem Replay
+/// (`forma_harness::context`).
+///
+/// Governa:
+/// 1. Contabilidade explícita de completude do estágio estrutural (`TotalCoverage` vs `BoundedCoverage`)
+///    e exigência universal de horizonte negativo completo antes de qualquer `naf`, `not exists` ou `not`;
+/// 2. Elegibilidade `R2` (`naf`) por validade epistêmica e isolamento simétrico `AP07`/`AP10`
+///    (`AgentPrivate` vinculado simultaneamente a `(owner_agent, owner_principal)` — `R3-B1`,
+///    `UserShared` a `owner_principal`, `ExplicitlyShared` a concessão não revogada);
+/// 3. Navegação de vizinhança `1..3` saltos (`SelectBoundedNeighborhood` e `QueryBoundedNeighborhoodForTurn`)
+///    sem predicado de igualdade inoperante (`R3-B3`), com horizonte de alias atestado em cada nó
+///    provisório/intermediário e bloqueio de aliases canônicos conflitantes;
+/// 4. Preservação explícita de conflitos (`ActiveDimensionConflict`), inclusive através de consolidação de alias.
+module forma_harness::context {
+    import std::world::`reference`
+    import forma_harness::world
+    import forma_harness::world {
+        HarnessWorldTheory,
+        String,
+        ContextCurationBasis,
+        AgentPrivate,
+        UserShared,
+        ExplicitlyShared,
+        Turn,
+        Mention,
+        Referent,
+        RelationKind,
+        Dimension,
+        PositionValue,
+        AssertionNode,
+        SeedBundle,
+        ActiveTurnFocus,
+        TurnInvokedByAgent,
+        CoverageReceipt,
+        ValidSemanticRealmCarrier,
+        TurnCoverageComplete,
+        TurnCoverageBounded,
+        AttestedAssertionLifecycleComplete,
+        AttestedAssertionGrantHorizonComplete,
+        AttestedResolutionHorizonComplete,
+        AttestedReferentAliasHorizonComplete,
+        AttestedChannelScanComplete,
+        MentionInTurn,
+        ResolvesTo,
+        ResolutionRetracted,
+        ResolutionSuperseded,
+        ReferentAliasLink,
+        ReferentKnownDesignation,
+        DomainRelationAssertion,
+        DimensionPositionAssertion,
+        IncompatibleDimensionPositions,
+        AssertionRetracted,
+        AssertionSuperseded,
+        SourceRevokedForAssertion,
+        ExplicitScopeGrant,
+        ScopeGrantRevoked,
+        UntrustedDirectivePattern,
+        TurnAdmittedReferentEdge
+    }
+    import forma_harness::transduction {
+        CanonicalReferentForTurn,
+        EffectiveMentionReferentForTurn,
+        ConsolidatedReferentDesignationForTurn,
+        AmbiguousMentionForReferent,
+        EgressConflictingTurnInvocation
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Consequências Protegidas de Curadoria (`premise_origin : $consequence_only`)
+    // -------------------------------------------------------------------------
+    relation IsSupersededAssertion {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation ContextIsPositionalAssertion {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation ContextIsRelationalAssertion {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation ContextMalformedAssertionId {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingContextAssertionGrant {
+        role assertion: AssertionNode
+        role grantee_agent: forma_harness::world::AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation AssertionNegativeHorizonComplete {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation AssertionGrantHorizonComplete {
+        role turn: Turn
+        role assertion: AssertionNode
+        role grantee_agent: forma_harness::world::AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation ChannelIntegrityHorizonComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation AssertionEpistemicallyActiveForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation AssertionScopeVisibleToTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation EligibleAssertionForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+
+    relation VisibleRelationalFactForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role subject: Referent
+        role relation_kind: RelationKind
+        role target: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation VisiblePositionFactForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role subject: Referent
+        role dimension: Dimension
+        role position: PositionValue
+        premise_origin : $consequence_only
+    }
+
+    relation NeighborhoodAnchorForTurn {
+        role turn: Turn
+        role mention: Mention
+        role anchor: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation NeighborhoodHop1ForTurn {
+        role turn: Turn
+        role mention: Mention
+        role anchor: Referent
+        role r1: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation NeighborhoodHop2ForTurn {
+        role turn: Turn
+        role mention: Mention
+        role anchor: Referent
+        role r2: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation EligibleRelationalFactForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role subject: Referent
+        role relation_kind: RelationKind
+        role target: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation EligiblePositionFactForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role subject: Referent
+        role dimension: Dimension
+        role position: PositionValue
+        premise_origin : $consequence_only
+    }
+
+    relation EligibleCanonicalPositionFactForTurn {
+        role turn: Turn
+        role assertion: AssertionNode
+        role subject: Referent
+        role dimension: Dimension
+        role position: PositionValue
+        premise_origin : $consequence_only
+    }
+
+    relation EligibleReferentEdgeForTurn {
+        role turn: Turn
+        role from_ref: Referent
+        role to_ref: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation BoundedNeighborhoodReachable {
+        role turn: Turn
+        role mention: Mention
+        role anchor: Referent
+        role reachable: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation ReferentVisibleToTurn {
+        role turn: Turn
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation ScopedConsolidatedDesignationForTurn {
+        role turn: Turn
+        role referent: Referent
+        role designation: std::world::`reference`::Name
+        role surface: String
+        premise_origin : $consequence_only
+    }
+
+    relation HasCanonicalReferentInContext {
+        role turn: Turn
+        role raw_ref: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation ContextHasIncompatibleDim {
+        role dimension: Dimension
+        premise_origin : $consequence_only
+    }
+
+    relation ContextSeededCoRefAnchor {
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation ContextAnchoredCoRef {
+        role anchor: Referent
+        role co_ref: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation ActiveDimensionConflict {
+        role turn: Turn
+        role subject: Referent
+        role dimension: Dimension
+        role left: PositionValue
+        role right: PositionValue
+        premise_origin : $consequence_only
+    }
+
+    relation TurnAnchorReferent {
+        role turn: Turn
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation TurnChannelContaminated {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation TurnSeedEligible {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation TurnSeedMaterialized {
+        role turn: Turn
+        role bundle: SeedBundle
+        premise_origin : $consequence_only
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Completude de Horizonte Negativo, Escopo AP07/AP10 e Conflitos (R1 + R2 + R3)
+    // -------------------------------------------------------------------------
+    rule ProjectSupersededAssertion using HarnessWorldTheory {
+        when AssertionSuperseded(old_assertion: ?a, new_assertion: ?newer)
+        where ?a == ?a
+        derive positive IsSupersededAssertion(assertion: ?a)
+    }
+
+    rule AssertionGrantHorizonByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        derive positive AssertionGrantHorizonComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+    }
+
+    rule AssertionGrantHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedAssertionGrantHorizonComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+        derive positive AssertionGrantHorizonComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+    }
+
+    rule ChannelHorizonByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        derive positive ChannelIntegrityHorizonComplete(turn: ?t)
+    }
+
+    rule ChannelHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedChannelScanComplete(turn: ?t)
+        derive positive ChannelIntegrityHorizonComplete(turn: ?t)
+    }
+
+    // `R3-B1` (`AP10`): `AgentPrivate` exige simultaneamente `owner_agent == ?ag` E `owner_principal == ?pr`!
+    rule ScopeVisibleAgentPrivateRel using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DomainRelationAssertion(
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o,
+            realm: ?rm,
+            privacy: AgentPrivate,
+            owner_agent: ?ag,
+            owner_principal: ?pr
+        )
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ContextMalformedAssertionId(assertion: ?a)
+        derive positive AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        derive positive VisibleRelationalFactForTurn(turn: ?t, assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o)
+    }
+
+    rule ScopeVisibleUserSharedRel using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DomainRelationAssertion(
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o,
+            realm: ?rm,
+            privacy: UserShared,
+            owner_agent: ?oa,
+            owner_principal: ?pr
+        )
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ContextMalformedAssertionId(assertion: ?a)
+        derive positive AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        derive positive VisibleRelationalFactForTurn(turn: ?t, assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o)
+    }
+
+    rule DetectConflictingContextAssertionGrant using HarnessWorldTheory {
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag)
+        aggregate ?cnt = COUNT(ExplicitScopeGrant) by ExplicitScopeGrant.assertion as ?a, ExplicitScopeGrant.grantee_agent as ?ag
+        where ?cnt > 1
+        derive positive ConflictingContextAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+    }
+
+    rule ProjectContextPositionalAssertionKey using HarnessWorldTheory {
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?a == ?a
+        derive positive ContextIsPositionalAssertion(assertion: ?a)
+    }
+
+    rule ProjectContextRelationalAssertionKey using HarnessWorldTheory {
+        when DomainRelationAssertion(assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o, realm: ?rm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        where ?a == ?a
+        derive positive ContextIsRelationalAssertion(assertion: ?a)
+    }
+
+    rule DetectContextMixedAssertionId using HarnessWorldTheory {
+        when ContextIsPositionalAssertion(assertion: ?a)
+        when ContextIsRelationalAssertion(assertion: ?a)
+        where ?a == ?a
+        derive positive ContextMalformedAssertionId(assertion: ?a)
+    }
+
+    rule DetectContextMalformedPosByCount using HarnessWorldTheory {
+        when ContextIsPositionalAssertion(assertion: ?a)
+        aggregate ?n = COUNT(DimensionPositionAssertion) by DimensionPositionAssertion.assertion as ?a
+        where ?n > 1
+        derive positive ContextMalformedAssertionId(assertion: ?a)
+    }
+
+    rule DetectContextMalformedRelByCount using HarnessWorldTheory {
+        when ContextIsRelationalAssertion(assertion: ?a)
+        aggregate ?n = COUNT(DomainRelationAssertion) by DomainRelationAssertion.assertion as ?a
+        where ?n > 1
+        derive positive ContextMalformedAssertionId(assertion: ?a)
+    }
+
+    rule DetectContextOpenRealmPos using HarnessWorldTheory {
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        naf ValidSemanticRealmCarrier(realm: ?rm)
+        derive positive ContextMalformedAssertionId(assertion: ?a)
+    }
+
+    rule DetectContextOpenRealmRel using HarnessWorldTheory {
+        when DomainRelationAssertion(assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o, realm: ?rm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        naf ValidSemanticRealmCarrier(realm: ?rm)
+        derive positive ContextMalformedAssertionId(assertion: ?a)
+    }
+
+    rule ScopeVisibleExplicitGrantRel using HarnessWorldTheory {
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AssertionGrantHorizonComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+        when DomainRelationAssertion(
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o,
+            realm: ?rm,
+            privacy: ExplicitlyShared,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ContextMalformedAssertionId(assertion: ?a)
+        naf ConflictingContextAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+        naf ScopeGrantRevoked(assertion: ?a, grantee_agent: ?ag)
+        derive positive AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        derive positive VisibleRelationalFactForTurn(turn: ?t, assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o)
+    }
+
+    rule ScopeVisibleAgentPrivatePos using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(
+            assertion: ?a,
+            subject: ?s,
+            dimension: ?dim,
+            position: ?pos,
+            realm: ?rm,
+            privacy: AgentPrivate,
+            owner_agent: ?ag,
+            owner_principal: ?pr
+        )
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ContextMalformedAssertionId(assertion: ?a)
+        derive positive AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        derive positive VisiblePositionFactForTurn(turn: ?t, assertion: ?a, subject: ?s, dimension: ?dim, position: ?pos)
+    }
+
+    rule ScopeVisibleUserSharedPos using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(
+            assertion: ?a,
+            subject: ?s,
+            dimension: ?dim,
+            position: ?pos,
+            realm: ?rm,
+            privacy: UserShared,
+            owner_agent: ?oa,
+            owner_principal: ?pr
+        )
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ContextMalformedAssertionId(assertion: ?a)
+        derive positive AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        derive positive VisiblePositionFactForTurn(turn: ?t, assertion: ?a, subject: ?s, dimension: ?dim, position: ?pos)
+    }
+
+    rule ScopeVisibleExplicitGrantPos using HarnessWorldTheory {
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when AssertionGrantHorizonComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+        when DimensionPositionAssertion(
+            assertion: ?a,
+            subject: ?s,
+            dimension: ?dim,
+            position: ?pos,
+            realm: ?rm,
+            privacy: ExplicitlyShared,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ContextMalformedAssertionId(assertion: ?a)
+        naf ConflictingContextAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+        naf ScopeGrantRevoked(assertion: ?a, grantee_agent: ?ag)
+        derive positive AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        derive positive VisiblePositionFactForTurn(turn: ?t, assertion: ?a, subject: ?s, dimension: ?dim, position: ?pos)
+    }
+
+    rule AssertionHorizonByTotalCoverageVisible using HarnessWorldTheory {
+        when AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive AssertionNegativeHorizonComplete(turn: ?t, assertion: ?a)
+    }
+
+    rule AssertionHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedAssertionLifecycleComplete(turn: ?t, assertion: ?a)
+        when AssertionScopeVisibleToTurn(turn: ?t, assertion: ?a)
+        derive positive AssertionNegativeHorizonComplete(turn: ?t, assertion: ?a)
+    }
+
+    rule DeriveVisibleAssertionEpistemicStanding using HarnessWorldTheory {
+        when AssertionNegativeHorizonComplete(turn: ?t, assertion: ?a)
+        naf ContextMalformedAssertionId(assertion: ?a)
+        naf AssertionRetracted(assertion: ?a)
+        naf IsSupersededAssertion(assertion: ?a)
+        naf SourceRevokedForAssertion(assertion: ?a)
+        derive positive AssertionEpistemicallyActiveForTurn(turn: ?t, assertion: ?a)
+        derive positive EligibleAssertionForTurn(turn: ?t, assertion: ?a)
+    }
+
+    rule DeriveEligibleRelationalFact using HarnessWorldTheory {
+        when EligibleAssertionForTurn(turn: ?t, assertion: ?a)
+        when VisibleRelationalFactForTurn(turn: ?t, assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o)
+        derive positive EligibleRelationalFactForTurn(
+            turn: ?t,
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o
+        )
+    }
+
+    rule DeriveEligiblePositionFact using HarnessWorldTheory {
+        when EligibleAssertionForTurn(turn: ?t, assertion: ?a)
+        when VisiblePositionFactForTurn(turn: ?t, assertion: ?a, subject: ?s, dimension: ?dim, position: ?pos)
+        derive positive EligiblePositionFactForTurn(
+            turn: ?t,
+            assertion: ?a,
+            subject: ?s,
+            dimension: ?dim,
+            position: ?pos
+        )
+    }
+
+    rule DeriveEligibleCanonicalPositionFact using HarnessWorldTheory {
+        when EligiblePositionFactForTurn(
+            turn: ?t,
+            assertion: ?a,
+            subject: ?raw_s,
+            dimension: ?dim,
+            position: ?pos
+        )
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw_s, canonical_ref: ?cs)
+        derive positive EligibleCanonicalPositionFactForTurn(
+            turn: ?t,
+            assertion: ?a,
+            subject: ?cs,
+            dimension: ?dim,
+            position: ?pos
+        )
+    }
+
+    rule DeriveEligibleReferentEdge using HarnessWorldTheory {
+        when EligibleRelationalFactForTurn(
+            turn: ?t,
+            assertion: ?a,
+            subject: ?raw_s,
+            relation_kind: ?k,
+            target: ?raw_o
+        )
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw_s, canonical_ref: ?cs)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw_o, canonical_ref: ?co)
+        derive positive EligibleReferentEdgeForTurn(turn: ?t, from_ref: ?cs, to_ref: ?co)
+    }
+
+    rule DeriveNeighborhoodAnchor using HarnessWorldTheory {
+        when MentionInTurn(mention: ?m, turn: ?t, surface: ?surf)
+        when EffectiveMentionReferentForTurn(turn: ?t, mention: ?m, referent: ?anchor)
+        naf AmbiguousMentionForReferent(turn: ?t, mention: ?m, referent: ?anchor)
+        derive positive NeighborhoodAnchorForTurn(turn: ?t, mention: ?m, anchor: ?anchor)
+    }
+
+    rule DeriveNeighborhoodHop1 using HarnessWorldTheory {
+        when NeighborhoodAnchorForTurn(turn: ?t, mention: ?m, anchor: ?anchor)
+        when EligibleReferentEdgeForTurn(turn: ?t, from_ref: ?anchor, to_ref: ?r1)
+        derive positive NeighborhoodHop1ForTurn(turn: ?t, mention: ?m, anchor: ?anchor, r1: ?r1)
+        derive positive BoundedNeighborhoodReachable(
+            turn: ?t,
+            mention: ?m,
+            anchor: ?anchor,
+            reachable: ?r1
+        )
+    }
+
+    rule DeriveNeighborhoodHop2 using HarnessWorldTheory {
+        when NeighborhoodHop1ForTurn(turn: ?t, mention: ?m, anchor: ?anchor, r1: ?r1)
+        when EligibleReferentEdgeForTurn(turn: ?t, from_ref: ?r1, to_ref: ?r2)
+        derive positive NeighborhoodHop2ForTurn(turn: ?t, mention: ?m, anchor: ?anchor, r2: ?r2)
+        derive positive BoundedNeighborhoodReachable(
+            turn: ?t,
+            mention: ?m,
+            anchor: ?anchor,
+            reachable: ?r2
+        )
+    }
+
+    rule DeriveNeighborhoodHop3 using HarnessWorldTheory {
+        when NeighborhoodHop2ForTurn(turn: ?t, mention: ?m, anchor: ?anchor, r2: ?r2)
+        when EligibleReferentEdgeForTurn(turn: ?t, from_ref: ?r2, to_ref: ?r3)
+        derive positive BoundedNeighborhoodReachable(
+            turn: ?t,
+            mention: ?m,
+            anchor: ?anchor,
+            reachable: ?r3
+        )
+    }
+
+    rule ProjectHasCanonicalReferentInContext using HarnessWorldTheory {
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw_s, canonical_ref: ?cs)
+        derive positive HasCanonicalReferentInContext(turn: ?t, raw_ref: ?raw_s)
+    }
+
+    rule ProjectContextHasIncompatibleDim using HarnessWorldTheory {
+        when IncompatibleDimensionPositions(dimension: ?dim, left: ?p1, right: ?p2)
+        where ?dim == ?dim
+        derive positive ContextHasIncompatibleDim(dimension: ?dim)
+    }
+
+    rule SeedContextUnresolvedDimCoRefAnchor using HarnessWorldTheory {
+        when ContextHasIncompatibleDim(dimension: ?dim)
+        when EligiblePositionFactForTurn(turn: ?t, assertion: ?a, subject: ?raw_s, dimension: ?dim, position: ?pos)
+        naf HasCanonicalReferentInContext(turn: ?t, raw_ref: ?raw_s)
+        derive positive ContextSeededCoRefAnchor(referent: ?raw_s)
+    }
+
+    rule ContextAnchoredCoRefSelf using HarnessWorldTheory {
+        when ContextSeededCoRefAnchor(referent: ?r)
+        where ?r == ?r
+        derive positive ContextAnchoredCoRef(anchor: ?r, co_ref: ?r)
+    }
+
+    rule ContextAnchoredCoRefStepFwd using HarnessWorldTheory {
+        when ContextAnchoredCoRef(anchor: ?r, co_ref: ?x)
+        when ReferentAliasLink(provisional: ?x, canonical: ?y)
+        where ?x == ?x
+        derive positive ContextAnchoredCoRef(anchor: ?r, co_ref: ?y)
+    }
+
+    rule ContextAnchoredCoRefStepBwd using HarnessWorldTheory {
+        when ContextAnchoredCoRef(anchor: ?r, co_ref: ?x)
+        when ReferentAliasLink(provisional: ?y, canonical: ?x)
+        where ?x == ?x
+        derive positive ContextAnchoredCoRef(anchor: ?r, co_ref: ?y)
+    }
+
+    rule DeriveActiveDimensionConflict using HarnessWorldTheory {
+        when IncompatibleDimensionPositions(dimension: ?dim, left: ?p1, right: ?p2)
+        when EligibleCanonicalPositionFactForTurn(turn: ?t, assertion: ?a1, subject: ?s, dimension: ?dim, position: ?p1)
+        when EligibleCanonicalPositionFactForTurn(turn: ?t, assertion: ?a2, subject: ?s, dimension: ?dim, position: ?p2)
+        derive positive ActiveDimensionConflict(
+            turn: ?t,
+            subject: ?s,
+            dimension: ?dim,
+            left: ?p1,
+            right: ?p2
+        )
+    }
+
+    rule DeriveActiveDimensionConflictAcrossMalformedCoRefLeft using HarnessWorldTheory {
+        when IncompatibleDimensionPositions(dimension: ?dim, left: ?p1, right: ?p2)
+        when EligiblePositionFactForTurn(turn: ?t, assertion: ?a1, subject: ?s1, dimension: ?dim, position: ?p1)
+        when ContextAnchoredCoRef(anchor: ?s1, co_ref: ?s2)
+        when EligiblePositionFactForTurn(turn: ?t, assertion: ?a2, subject: ?s2, dimension: ?dim, position: ?p2)
+        naf HasCanonicalReferentInContext(turn: ?t, raw_ref: ?s1)
+        derive positive ActiveDimensionConflict(
+            turn: ?t,
+            subject: ?s1,
+            dimension: ?dim,
+            left: ?p1,
+            right: ?p2
+        )
+    }
+
+    rule DeriveActiveDimensionConflictAcrossMalformedCoRefRight using HarnessWorldTheory {
+        when IncompatibleDimensionPositions(dimension: ?dim, left: ?p1, right: ?p2)
+        when EligibleCanonicalPositionFactForTurn(turn: ?t, assertion: ?a1, subject: ?cs1, dimension: ?dim, position: ?p1)
+        when EligiblePositionFactForTurn(turn: ?t, assertion: ?a1, subject: ?s1, dimension: ?dim, position: ?p1)
+        when ContextAnchoredCoRef(anchor: ?s2, co_ref: ?s1)
+        when EligiblePositionFactForTurn(turn: ?t, assertion: ?a2, subject: ?s2, dimension: ?dim, position: ?p2)
+        naf HasCanonicalReferentInContext(turn: ?t, raw_ref: ?s2)
+        derive positive ActiveDimensionConflict(
+            turn: ?t,
+            subject: ?cs1,
+            dimension: ?dim,
+            left: ?p1,
+            right: ?p2
+        )
+    }
+
+    rule DeriveTurnAnchorReferent using HarnessWorldTheory {
+        when MentionInTurn(mention: ?m, turn: ?t, surface: ?surf)
+        when EffectiveMentionReferentForTurn(turn: ?t, mention: ?m, referent: ?r)
+        naf AmbiguousMentionForReferent(turn: ?t, mention: ?m, referent: ?r)
+        derive positive TurnAnchorReferent(turn: ?t, referent: ?r)
+    }
+
+    rule ReferentVisibleByAnchor using HarnessWorldTheory {
+        when TurnAnchorReferent(turn: ?t, referent: ?r)
+        derive positive ReferentVisibleToTurn(turn: ?t, referent: ?r)
+    }
+
+    rule ReferentVisibleBySubject using HarnessWorldTheory {
+        when EligibleRelationalFactForTurn(turn: ?t, assertion: ?a, subject: ?r, relation_kind: ?k, target: ?o)
+        derive positive ReferentVisibleToTurn(turn: ?t, referent: ?r)
+    }
+
+    rule ReferentVisibleByTarget using HarnessWorldTheory {
+        when EligibleRelationalFactForTurn(turn: ?t, assertion: ?a, subject: ?s, relation_kind: ?k, target: ?r)
+        derive positive ReferentVisibleToTurn(turn: ?t, referent: ?r)
+    }
+
+    rule ReferentVisibleByPosition using HarnessWorldTheory {
+        when EligiblePositionFactForTurn(turn: ?t, assertion: ?a, subject: ?r, dimension: ?dim, position: ?pos)
+        derive positive ReferentVisibleToTurn(turn: ?t, referent: ?r)
+    }
+
+    rule ReferentVisibleByCanonicalConsolidation using HarnessWorldTheory {
+        when ReferentVisibleToTurn(turn: ?t, referent: ?raw_r)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw_r, canonical_ref: ?canon_r)
+        derive positive ReferentVisibleToTurn(turn: ?t, referent: ?canon_r)
+    }
+
+    rule DeriveScopedConsolidatedDesignation using HarnessWorldTheory {
+        when ReferentVisibleToTurn(turn: ?t, referent: ?r)
+        when ConsolidatedReferentDesignationForTurn(
+            turn: ?t,
+            referent: ?r,
+            designation: ?d,
+            surface: ?s
+        )
+        derive positive ScopedConsolidatedDesignationForTurn(
+            turn: ?t,
+            referent: ?r,
+            designation: ?d,
+            surface: ?s
+        )
+    }
+
+    rule DeriveChannelContamination using HarnessWorldTheory {
+        when UntrustedDirectivePattern(turn: ?t, source_span: ?sp)
+        where ?t == ?t
+        derive positive TurnChannelContaminated(turn: ?t)
+    }
+
+    rule DeriveTurnSeedEligible using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when ChannelIntegrityHorizonComplete(turn: ?t)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf TurnChannelContaminated(turn: ?t)
+        derive positive TurnSeedEligible(turn: ?t)
+    }
+
+    rule MintTurnSeedBundle using HarnessWorldTheory(?t: Turn, ?bundle: SeedBundle) {
+        when TurnSeedEligible(turn: ?t)
+        exists ?bundle
+        derive positive TurnSeedMaterialized(turn: ?t, bundle: ?bundle)
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Consultas Estruturais Escopadas (`B1` + `B3` + `R3-B3`) e Gates
+    // -------------------------------------------------------------------------
+    match SelectBoundedNeighborhood() {
+        pattern ?focus: ActiveTurnFocus(turn: ?turn)
+        not exists {
+            pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+            pattern ?amb_focus: ActiveTurnFocus(turn: ?other_focus_turn)
+            where ?other_focus_turn != ?turn
+        }
+        pattern ?inv: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+        not exists {
+            pattern ?inv_self_ag: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_conf_ag: TurnInvokedByAgent(turn: ?turn, agent: ?other_nb_ag, principal: ?any_nb_pr)
+            where ?other_nb_ag != ?agent
+        }
+        not exists {
+            pattern ?inv_self_pr: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_conf_pr: TurnInvokedByAgent(turn: ?turn, agent: ?any_nb_ag, principal: ?other_nb_pr)
+            where ?other_nb_pr != ?principal
+        }
+        not exists {
+            pattern ?cr_s1: CoverageReceipt(turn: ?turn, mode: ?cm_nb1, truncated_edges: ?cn_nb1)
+            pattern ?cr_s2: CoverageReceipt(turn: ?turn, mode: ?cm_nb2, truncated_edges: ?cn_nb2)
+            where ?cm_nb1 != ?cm_nb2
+        }
+        not exists {
+            pattern ?cr_s3: CoverageReceipt(turn: ?turn, mode: ?cm_nb3, truncated_edges: ?cn_nb3)
+            pattern ?cr_s4: CoverageReceipt(turn: ?turn, mode: ?cm_nb4, truncated_edges: ?cn_nb4)
+            where ?cn_nb3 != ?cn_nb4
+        }
+        pattern ?m: MentionInTurn(mention: ?mention, turn: ?turn, surface: ?surface)
+        alternative {
+            branch {
+                pattern ?cov_tot_m: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::TotalCoverage,
+                    truncated_edges: 0
+                )
+            }
+            branch {
+                pattern ?cov_bnd_m: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::BoundedCoverage,
+                    truncated_edges: ?tr_nb_m
+                )
+                where ?tr_nb_m >= 0
+                pattern ?att_res: AttestedResolutionHorizonComplete(turn: ?turn, mention: ?mention)
+            }
+        }
+        alternative {
+            branch {
+                pattern ?res_direct: ResolvesTo(mention: ?mention, referent: ?anchor)
+                not exists {
+                    pattern ?ret_d: ResolutionRetracted(mention: ?mention, referent: ?anchor)
+                }
+                not exists {
+                    pattern ?sup_d: ResolutionSuperseded(
+                        mention: ?mention,
+                        old_referent: ?anchor,
+                        new_referent: ?sup_new_d
+                    )
+                }
+            }
+            branch {
+                pattern ?res_c1: ResolvesTo(mention: ?mention, referent: ?raw1)
+                pattern ?al_c1: ReferentAliasLink(provisional: ?raw1, canonical: ?anchor)
+                alternative {
+                    branch {
+                        pattern ?cov_c1_t: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?cov_c1_b: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?tr_c1
+                        )
+                        pattern ?att_al_r1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?raw1)
+                    }
+                }
+                not exists {
+                    pattern ?ret_c1: ResolutionRetracted(mention: ?mention, referent: ?raw1)
+                }
+                not exists {
+                    pattern ?sup_c1: ResolutionSuperseded(
+                        mention: ?mention,
+                        old_referent: ?raw1,
+                        new_referent: ?sup_new_c1
+                    )
+                }
+            }
+            branch {
+                pattern ?res_c2: ResolvesTo(mention: ?mention, referent: ?raw2)
+                pattern ?al_c2_1: ReferentAliasLink(provisional: ?raw2, canonical: ?mid_al)
+                pattern ?al_c2_2: ReferentAliasLink(provisional: ?mid_al, canonical: ?anchor)
+                alternative {
+                    branch {
+                        pattern ?cov_c2_t: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?cov_c2_b: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?tr_c2
+                        )
+                        pattern ?att_al_r2: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?raw2)
+                        pattern ?att_al_ma: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?mid_al)
+                    }
+                }
+                not exists {
+                    pattern ?ret_c2: ResolutionRetracted(mention: ?mention, referent: ?raw2)
+                }
+                not exists {
+                    pattern ?sup_c2: ResolutionSuperseded(
+                        mention: ?mention,
+                        old_referent: ?raw2,
+                        new_referent: ?sup_new_c2
+                    )
+                }
+            }
+        }
+        // Horizonte de alias, ausência de saída e guarda simétrica 2x2 `ConflictingCanonicalAlias` em ?anchor (`R7-B1a`)
+        alternative {
+            branch {
+                pattern ?anc_ct: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::TotalCoverage,
+                    truncated_edges: 0
+                )
+            }
+            branch {
+                pattern ?anc_cb: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::BoundedCoverage,
+                    truncated_edges: ?anc_tr
+                )
+                pattern ?anc_att: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?anchor)
+            }
+        }
+        not exists {
+            pattern ?anc_out: ReferentAliasLink(provisional: ?anchor, canonical: ?anc_next)
+        }
+        not exists {
+            pattern ?anc_w1: ReferentAliasLink(provisional: ?anc_wa, canonical: ?anc_wb)
+            pattern ?anc_w2: ReferentAliasLink(provisional: ?anc_wb, canonical: ?anc_wc)
+            pattern ?anc_w3: ReferentAliasLink(provisional: ?anc_wc, canonical: ?anchor)
+        }
+        not exists {
+            alternative {
+                branch {
+                    pattern ?anc_ci1: ReferentAliasLink(provisional: ?anc_cprov, canonical: ?anchor)
+                }
+                branch {
+                    pattern ?anc_ci2_1: ReferentAliasLink(provisional: ?anc_cprov, canonical: ?anc_cmin)
+                    pattern ?anc_ci2_2: ReferentAliasLink(provisional: ?anc_cmin, canonical: ?anchor)
+                }
+            }
+            pattern ?anc_cw1: ReferentAliasLink(provisional: ?anc_cprov, canonical: ?anc_cu1)
+            pattern ?anc_cw2: ReferentAliasLink(provisional: ?anc_cu1, canonical: ?anc_cu2)
+            pattern ?anc_cw3: ReferentAliasLink(provisional: ?anc_cu2, canonical: ?anc_cu3)
+        }
+        not exists {
+            alternative {
+                branch {
+                    pattern ?anc_in1: ReferentAliasLink(provisional: ?anc_prov, canonical: ?anchor)
+                }
+                branch {
+                    pattern ?anc_in2_1: ReferentAliasLink(provisional: ?anc_prov, canonical: ?anc_m_in)
+                    pattern ?anc_in2_2: ReferentAliasLink(provisional: ?anc_m_in, canonical: ?anchor)
+                }
+            }
+            alternative {
+                branch {
+                    pattern ?anc_fk1: ReferentAliasLink(provisional: ?anc_prov, canonical: ?anc_other_sink)
+                }
+                branch {
+                    pattern ?anc_fk2_1: ReferentAliasLink(provisional: ?anc_prov, canonical: ?anc_m_out)
+                    pattern ?anc_fk2_2: ReferentAliasLink(provisional: ?anc_m_out, canonical: ?anc_other_sink)
+                }
+            }
+            where ?anc_other_sink != ?anchor
+            not exists {
+                pattern ?anc_os_out: ReferentAliasLink(provisional: ?anc_other_sink, canonical: ?anc_os_next)
+            }
+        }
+        // Bloqueio unificado de qualquer resolução ativa rival `ResolvesTo(?mention, ?rv)` (`?rv != ?anchor`)
+        // sem cadeia co-canônica verificada no turno (`R5-B1` + `R6-B1a` + `R7-B1a`)
+        not exists {
+            pattern ?rv_inv: TurnInvokedByAgent(turn: ?turn, agent: ?rv_ag, principal: ?rv_pr)
+            alternative {
+                branch {
+                    pattern ?sb_rv0: ResolvesTo(mention: ?mention, referent: ?anchor)
+                }
+                branch {
+                    pattern ?sb_rv1: ResolvesTo(mention: ?mention, referent: ?sb_r1)
+                    pattern ?sb_al1: ReferentAliasLink(provisional: ?sb_r1, canonical: ?anchor)
+                }
+                branch {
+                    pattern ?sb_rv2: ResolvesTo(mention: ?mention, referent: ?sb_r2)
+                    pattern ?sb_al2_1: ReferentAliasLink(provisional: ?sb_r2, canonical: ?sb_m2)
+                    pattern ?sb_al2_2: ReferentAliasLink(provisional: ?sb_m2, canonical: ?anchor)
+                }
+            }
+            pattern ?rv_pat: ResolvesTo(mention: ?mention, referent: ?rv)
+            where ?rv != ?anchor
+            not exists {
+                pattern ?rv_ret: ResolutionRetracted(mention: ?mention, referent: ?rv)
+            }
+            not exists {
+                pattern ?rv_sup: ResolutionSuperseded(mention: ?mention, old_referent: ?rv, new_referent: ?rv_new)
+            }
+            not exists {
+                pattern ?vc_inv: TurnInvokedByAgent(turn: ?turn, agent: ?vc_ag, principal: ?vc_pr)
+                alternative {
+                    branch {
+                        pattern ?vc1: ReferentAliasLink(provisional: ?rv, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?vc1_t: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?vc1_b: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?vc1_tr)
+                                pattern ?vc1_att: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?rv)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?vc2_1: ReferentAliasLink(provisional: ?rv, canonical: ?vc_mid)
+                        pattern ?vc2_2: ReferentAliasLink(provisional: ?vc_mid, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?vc2_t: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?vc2_b: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?vc2_tr)
+                                pattern ?vc2_att1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?rv)
+                                pattern ?vc2_att2: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?vc_mid)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Paridade exata de polaridade em colisão homônima e `ConflictingDisambiguation` (`R6-NB1` + `R7-B1b` + `B-v030-R13-03`):
+        // Como `?anchor` já satisfaz o Teorema de Sumidouro Limpo 2-Hop, `P(?anchor)` é todo o seu componente conexo;
+        // logo qualquer `ReferentKnownDesignation(?hm_raw, _, ?surface)` fora de `P(?anchor)` (mesmo em ciclo ou cadeia >= 3)
+        // constitui rival homônimo bloqueante!
+        not exists {
+            alternative {
+                branch {
+                    pattern ?hm_m_it: MentionInTurn(mention: ?mention, turn: ?hm_any_t, surface: ?hm_surf)
+                }
+                branch {
+                    pattern ?hm_m_is: forma_harness::world::MentionInSpan(mention: ?mention, span: ?hm_any_sp, surface: ?hm_surf)
+                }
+            }
+            alternative {
+                branch {
+                    pattern ?hma_d0: ReferentKnownDesignation(referent: ?anchor, designation: ?hma_n0, surface: ?hm_surf)
+                }
+                branch {
+                    pattern ?hma_d1: ReferentKnownDesignation(referent: ?hma_p1, designation: ?hma_n1, surface: ?hm_surf)
+                    pattern ?hma_a1: ReferentAliasLink(provisional: ?hma_p1, canonical: ?anchor)
+                }
+                branch {
+                    pattern ?hma_d2: ReferentKnownDesignation(referent: ?hma_p2, designation: ?hma_n2, surface: ?hm_surf)
+                    pattern ?hma_a2_1: ReferentAliasLink(provisional: ?hma_p2, canonical: ?hma_m2)
+                    pattern ?hma_a2_2: ReferentAliasLink(provisional: ?hma_m2, canonical: ?anchor)
+                }
+            }
+            pattern ?hmr_d: ReferentKnownDesignation(referent: ?hm_raw, designation: ?hmr_n, surface: ?hm_surf)
+            where ?hm_raw != ?anchor
+            not exists {
+                pattern ?hm_in1: ReferentAliasLink(provisional: ?hm_raw, canonical: ?anchor)
+            }
+            not exists {
+                pattern ?hm_in2_1: ReferentAliasLink(provisional: ?hm_raw, canonical: ?hm_mid_a)
+                pattern ?hm_in2_2: ReferentAliasLink(provisional: ?hm_mid_a, canonical: ?anchor)
+            }
+            not exists {
+                pattern ?hm_m_dis: MentionInTurn(mention: ?mention, turn: ?turn, surface: ?surface)
+                alternative {
+                    branch {
+                        pattern ?hmd_dc0: forma_harness::world::DisambiguatingContextPresent(mention: ?mention, referent: ?anchor)
+                    }
+                    branch {
+                        pattern ?hmd_dc1: forma_harness::world::DisambiguatingContextPresent(mention: ?mention, referent: ?hmd_dp1)
+                        pattern ?hmd_da1: ReferentAliasLink(provisional: ?hmd_dp1, canonical: ?anchor)
+                    }
+                    branch {
+                        pattern ?hmd_dc2: forma_harness::world::DisambiguatingContextPresent(mention: ?mention, referent: ?hmd_dp2)
+                        pattern ?hmd_da2_1: ReferentAliasLink(provisional: ?hmd_dp2, canonical: ?hmd_dm2)
+                        pattern ?hmd_da2_2: ReferentAliasLink(provisional: ?hmd_dm2, canonical: ?anchor)
+                    }
+                }
+            }
+        }
+        not exists {
+            alternative {
+                branch {
+                    pattern ?hmc_m_it: MentionInTurn(mention: ?mention, turn: ?hmc_any_t, surface: ?hmc_surf)
+                }
+                branch {
+                    pattern ?hmc_m_is: forma_harness::world::MentionInSpan(mention: ?mention, span: ?hmc_any_sp, surface: ?hmc_surf)
+                }
+            }
+            alternative {
+                branch {
+                    pattern ?hmca_d0: ReferentKnownDesignation(referent: ?anchor, designation: ?hmca_n0, surface: ?hmc_surf)
+                }
+                branch {
+                    pattern ?hmca_d1: ReferentKnownDesignation(referent: ?hmca_p1, designation: ?hmca_n1, surface: ?hmc_surf)
+                    pattern ?hmca_a1: ReferentAliasLink(provisional: ?hmca_p1, canonical: ?anchor)
+                }
+                branch {
+                    pattern ?hmca_d2: ReferentKnownDesignation(referent: ?hmca_p2, designation: ?hmca_n2, surface: ?hmc_surf)
+                    pattern ?hmca_a2_1: ReferentAliasLink(provisional: ?hmca_p2, canonical: ?hmca_m2)
+                    pattern ?hmca_a2_2: ReferentAliasLink(provisional: ?hmca_m2, canonical: ?anchor)
+                }
+            }
+            pattern ?hmcr_d: ReferentKnownDesignation(referent: ?hmc_raw, designation: ?hmcr_n, surface: ?hmc_surf)
+            where ?hmc_raw != ?anchor
+            not exists {
+                pattern ?hmc_in1: ReferentAliasLink(provisional: ?hmc_raw, canonical: ?anchor)
+            }
+            not exists {
+                pattern ?hmc_in2_1: ReferentAliasLink(provisional: ?hmc_raw, canonical: ?hmc_mid_a)
+                pattern ?hmc_in2_2: ReferentAliasLink(provisional: ?hmc_mid_a, canonical: ?anchor)
+            }
+            alternative {
+                branch {
+                    pattern ?hmcd_a0: forma_harness::world::DisambiguatingContextPresent(mention: ?mention, referent: ?anchor)
+                }
+                branch {
+                    pattern ?hmcd_a1: forma_harness::world::DisambiguatingContextPresent(mention: ?mention, referent: ?hmcd_ap1)
+                    pattern ?hmcd_aa1: ReferentAliasLink(provisional: ?hmcd_ap1, canonical: ?anchor)
+                }
+                branch {
+                    pattern ?hmcd_a2: forma_harness::world::DisambiguatingContextPresent(mention: ?mention, referent: ?hmcd_ap2)
+                    pattern ?hmcd_aa2_1: ReferentAliasLink(provisional: ?hmcd_ap2, canonical: ?hmcd_am2)
+                    pattern ?hmcd_aa2_2: ReferentAliasLink(provisional: ?hmcd_am2, canonical: ?anchor)
+                }
+            }
+            pattern ?hmcd_out: forma_harness::world::DisambiguatingContextPresent(mention: ?mention, referent: ?hmc_dc_other)
+            where ?hmc_dc_other != ?anchor
+            not exists {
+                pattern ?hmcd_o1: ReferentAliasLink(provisional: ?hmc_dc_other, canonical: ?anchor)
+            }
+            not exists {
+                pattern ?hmcd_o2_1: ReferentAliasLink(provisional: ?hmc_dc_other, canonical: ?hmcd_om2)
+                pattern ?hmcd_o2_2: ReferentAliasLink(provisional: ?hmcd_om2, canonical: ?anchor)
+            }
+        }
+        alternative {
+            branch {
+                pattern ?bh1_edge: TurnAdmittedReferentEdge(
+                    turn: ?turn,
+                    from_ref: ?anchor,
+                    to_ref: ?reachable
+                )
+                alternative {
+                    branch {
+                        pattern ?bh1_da_p: DomainRelationAssertion(
+                            assertion: ?bh1_a,
+                            subject: ?bh1_rs,
+                            relation_kind: ?bh1_rk,
+                            target: ?bh1_ro,
+                            realm: ?bh1_rm,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh1_da_u: DomainRelationAssertion(
+                            assertion: ?bh1_a,
+                            subject: ?bh1_rs,
+                            relation_kind: ?bh1_rk,
+                            target: ?bh1_ro,
+                            realm: ?bh1_rm,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?bh1_oau,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh1_da_e: DomainRelationAssertion(
+                            assertion: ?bh1_a,
+                            subject: ?bh1_rs,
+                            relation_kind: ?bh1_rk,
+                            target: ?bh1_ro,
+                            realm: ?bh1_rm,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?bh1_oae,
+                            owner_principal: ?bh1_gr
+                        )
+                        pattern ?bh1_eg: ExplicitScopeGrant(
+                            assertion: ?bh1_a,
+                            grantee_agent: ?agent,
+                            granted_by: ?bh1_gr
+                        )
+                        alternative {
+                            branch {
+                                pattern ?bh1_egt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?bh1_egb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?bh1_tr_eg
+                                )
+                                where ?bh1_tr_eg >= 0
+                                pattern ?bh1_att_eg: AttestedAssertionGrantHorizonComplete(
+                                    turn: ?turn,
+                                    assertion: ?bh1_a,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?bh1_egs1: ExplicitScopeGrant(assertion: ?bh1_a, grantee_agent: ?agent, granted_by: ?bh1_gr)
+                            pattern ?bh1_egs2: ExplicitScopeGrant(assertion: ?bh1_a, grantee_agent: ?agent, granted_by: ?bh1_ogr)
+                            where ?bh1_ogr != ?bh1_gr
+                        }
+                        not exists {
+                            pattern ?bh1_egrv: ScopeGrantRevoked(assertion: ?bh1_a, grantee_agent: ?agent)
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh1_rm1: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: forma_harness::world::AgentRealm, privacy: ?bh1_rp1, owner_agent: ?bh1_roa1, owner_principal: ?bh1_rop1)
+                    }
+                    branch {
+                        pattern ?bh1_rm2: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: forma_harness::world::CorpusRealm, privacy: ?bh1_rp2, owner_agent: ?bh1_roa2, owner_principal: ?bh1_rop2)
+                    }
+                    branch {
+                        pattern ?bh1_rm3: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: forma_harness::world::DomainRealm, privacy: ?bh1_rp3, owner_agent: ?bh1_roa3, owner_principal: ?bh1_rop3)
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh1_lct: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                    }
+                    branch {
+                        pattern ?bh1_lcb: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh1_tr_lc)
+                        where ?bh1_tr_lc >= 0
+                        pattern ?bh1_att_lc: AttestedAssertionLifecycleComplete(turn: ?turn, assertion: ?bh1_a)
+                    }
+                }
+                not exists {
+                    pattern ?bh1_mix: DimensionPositionAssertion(assertion: ?bh1_a, subject: ?bh1_ms, dimension: ?bh1_md, position: ?bh1_mp, realm: ?bh1_mrm, privacy: ?bh1_mpv, owner_agent: ?bh1_moa, owner_principal: ?bh1_mop)
+                }
+                not exists {
+                    pattern ?bh1_c1: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: ?bh1_rm, privacy: ?bh1_cp1, owner_agent: ?bh1_coa1, owner_principal: ?bh1_cop1)
+                    pattern ?bh1_c2: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_cs2, relation_kind: ?bh1_ck2, target: ?bh1_co2, realm: ?bh1_crm2, privacy: ?bh1_cp2, owner_agent: ?bh1_coa2, owner_principal: ?bh1_cop2)
+                    where ?bh1_cs2 != ?bh1_rs
+                }
+                not exists {
+                    pattern ?bh1_c3: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: ?bh1_rm, privacy: ?bh1_cp3, owner_agent: ?bh1_coa3, owner_principal: ?bh1_cop3)
+                    pattern ?bh1_c4: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_cs4, relation_kind: ?bh1_ck4, target: ?bh1_co4, realm: ?bh1_crm4, privacy: ?bh1_cp4, owner_agent: ?bh1_coa4, owner_principal: ?bh1_cop4)
+                    where ?bh1_ck4 != ?bh1_rk
+                }
+                not exists {
+                    pattern ?bh1_c5: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: ?bh1_rm, privacy: ?bh1_cp5, owner_agent: ?bh1_coa5, owner_principal: ?bh1_cop5)
+                    pattern ?bh1_c6: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_cs6, relation_kind: ?bh1_ck6, target: ?bh1_co6, realm: ?bh1_crm6, privacy: ?bh1_cp6, owner_agent: ?bh1_coa6, owner_principal: ?bh1_cop6)
+                    where ?bh1_co6 != ?bh1_ro
+                }
+                not exists {
+                    pattern ?bh1_c7: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: ?bh1_rm, privacy: ?bh1_cp7, owner_agent: ?bh1_coa7, owner_principal: ?bh1_cop7)
+                    pattern ?bh1_c8: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_cs8, relation_kind: ?bh1_ck8, target: ?bh1_co8, realm: ?bh1_crm8, privacy: ?bh1_cp8, owner_agent: ?bh1_coa8, owner_principal: ?bh1_cop8)
+                    where ?bh1_crm8 != ?bh1_rm
+                }
+                not exists {
+                    pattern ?bh1_c9: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: ?bh1_rm, privacy: ?bh1_cp9, owner_agent: ?bh1_coa9, owner_principal: ?bh1_cop9)
+                    pattern ?bh1_c10: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_cs10, relation_kind: ?bh1_ck10, target: ?bh1_co10, realm: ?bh1_crm10, privacy: ?bh1_cp10, owner_agent: ?bh1_coa10, owner_principal: ?bh1_cop10)
+                    where ?bh1_cp10 != ?bh1_cp9
+                }
+                not exists {
+                    pattern ?bh1_c11: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: ?bh1_rm, privacy: ?bh1_cp11, owner_agent: ?bh1_coa11, owner_principal: ?bh1_cop11)
+                    pattern ?bh1_c12: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_cs12, relation_kind: ?bh1_ck12, target: ?bh1_co12, realm: ?bh1_crm12, privacy: ?bh1_cp12, owner_agent: ?bh1_coa12, owner_principal: ?bh1_cop12)
+                    where ?bh1_coa12 != ?bh1_coa11
+                }
+                not exists {
+                    pattern ?bh1_c13: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_rs, relation_kind: ?bh1_rk, target: ?bh1_ro, realm: ?bh1_rm, privacy: ?bh1_cp13, owner_agent: ?bh1_coa13, owner_principal: ?bh1_cop13)
+                    pattern ?bh1_c14: DomainRelationAssertion(assertion: ?bh1_a, subject: ?bh1_cs14, relation_kind: ?bh1_ck14, target: ?bh1_co14, realm: ?bh1_crm14, privacy: ?bh1_cp14, owner_agent: ?bh1_coa14, owner_principal: ?bh1_cop14)
+                    where ?bh1_cop14 != ?bh1_cop13
+                }
+                not exists {
+                    pattern ?bh1_ret: AssertionRetracted(assertion: ?bh1_a)
+                }
+                not exists {
+                    pattern ?bh1_sup: AssertionSuperseded(old_assertion: ?bh1_a, new_assertion: ?bh1_snew)
+                }
+                not exists {
+                    pattern ?bh1_src: SourceRevokedForAssertion(assertion: ?bh1_a)
+                }
+                alternative {
+                    branch {
+                        pattern ?bh1_als0: DomainRelationAssertion(
+                            assertion: ?bh1_a,
+                            subject: ?anchor,
+                            relation_kind: ?bh1_rk,
+                            target: ?bh1_ro,
+                            realm: ?bh1_rm,
+                            privacy: ?bh1_pvs0,
+                            owner_agent: ?bh1_oas0,
+                            owner_principal: ?bh1_ops0
+                        )
+                    }
+                    branch {
+                        pattern ?bh1_als1: ReferentAliasLink(provisional: ?bh1_rs, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?bh1_ast1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh1_asb1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh1_trs1)
+                                where ?bh1_trs1 >= 0
+                                pattern ?bh1_atts1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh1_rs)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh1_als2a: ReferentAliasLink(provisional: ?bh1_rs, canonical: ?bh1_ms2)
+                        pattern ?bh1_als2b: ReferentAliasLink(provisional: ?bh1_ms2, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?bh1_ast2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh1_asb2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh1_trs2)
+                                where ?bh1_trs2 >= 0
+                                pattern ?bh1_atts2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh1_rs)
+                                pattern ?bh1_atts2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh1_ms2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh1_alo0: DomainRelationAssertion(
+                            assertion: ?bh1_a,
+                            subject: ?bh1_rs,
+                            relation_kind: ?bh1_rk,
+                            target: ?reachable,
+                            realm: ?bh1_rm,
+                            privacy: ?bh1_pvo0,
+                            owner_agent: ?bh1_oao0,
+                            owner_principal: ?bh1_opo0
+                        )
+                    }
+                    branch {
+                        pattern ?bh1_alo1: ReferentAliasLink(provisional: ?bh1_ro, canonical: ?reachable)
+                        alternative {
+                            branch {
+                                pattern ?bh1_aot1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh1_aob1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh1_tro1)
+                                where ?bh1_tro1 >= 0
+                                pattern ?bh1_atto1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh1_ro)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh1_alo2a: ReferentAliasLink(provisional: ?bh1_ro, canonical: ?bh1_mo2)
+                        pattern ?bh1_alo2b: ReferentAliasLink(provisional: ?bh1_mo2, canonical: ?reachable)
+                        alternative {
+                            branch {
+                                pattern ?bh1_aot2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh1_aob2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh1_tro2)
+                                where ?bh1_tro2 >= 0
+                                pattern ?bh1_atto2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh1_ro)
+                                pattern ?bh1_atto2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh1_mo2)
+                            }
+                        }
+                    }
+                }
+            }
+            branch {
+                pattern ?bh21_edge: TurnAdmittedReferentEdge(
+                    turn: ?turn,
+                    from_ref: ?anchor,
+                    to_ref: ?mid1
+                )
+                alternative {
+                    branch {
+                        pattern ?bh21_da_p: DomainRelationAssertion(
+                            assertion: ?bh21_a,
+                            subject: ?bh21_rs,
+                            relation_kind: ?bh21_rk,
+                            target: ?bh21_ro,
+                            realm: ?bh21_rm,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh21_da_u: DomainRelationAssertion(
+                            assertion: ?bh21_a,
+                            subject: ?bh21_rs,
+                            relation_kind: ?bh21_rk,
+                            target: ?bh21_ro,
+                            realm: ?bh21_rm,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?bh21_oau,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh21_da_e: DomainRelationAssertion(
+                            assertion: ?bh21_a,
+                            subject: ?bh21_rs,
+                            relation_kind: ?bh21_rk,
+                            target: ?bh21_ro,
+                            realm: ?bh21_rm,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?bh21_oae,
+                            owner_principal: ?bh21_gr
+                        )
+                        pattern ?bh21_eg: ExplicitScopeGrant(
+                            assertion: ?bh21_a,
+                            grantee_agent: ?agent,
+                            granted_by: ?bh21_gr
+                        )
+                        alternative {
+                            branch {
+                                pattern ?bh21_egt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?bh21_egb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?bh21_tr_eg
+                                )
+                                where ?bh21_tr_eg >= 0
+                                pattern ?bh21_att_eg: AttestedAssertionGrantHorizonComplete(
+                                    turn: ?turn,
+                                    assertion: ?bh21_a,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?bh21_egs1: ExplicitScopeGrant(assertion: ?bh21_a, grantee_agent: ?agent, granted_by: ?bh21_gr)
+                            pattern ?bh21_egs2: ExplicitScopeGrant(assertion: ?bh21_a, grantee_agent: ?agent, granted_by: ?bh21_ogr)
+                            where ?bh21_ogr != ?bh21_gr
+                        }
+                        not exists {
+                            pattern ?bh21_egrv: ScopeGrantRevoked(assertion: ?bh21_a, grantee_agent: ?agent)
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh21_rm1: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: forma_harness::world::AgentRealm, privacy: ?bh21_rp1, owner_agent: ?bh21_roa1, owner_principal: ?bh21_rop1)
+                    }
+                    branch {
+                        pattern ?bh21_rm2: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: forma_harness::world::CorpusRealm, privacy: ?bh21_rp2, owner_agent: ?bh21_roa2, owner_principal: ?bh21_rop2)
+                    }
+                    branch {
+                        pattern ?bh21_rm3: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: forma_harness::world::DomainRealm, privacy: ?bh21_rp3, owner_agent: ?bh21_roa3, owner_principal: ?bh21_rop3)
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh21_lct: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                    }
+                    branch {
+                        pattern ?bh21_lcb: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh21_tr_lc)
+                        where ?bh21_tr_lc >= 0
+                        pattern ?bh21_att_lc: AttestedAssertionLifecycleComplete(turn: ?turn, assertion: ?bh21_a)
+                    }
+                }
+                not exists {
+                    pattern ?bh21_mix: DimensionPositionAssertion(assertion: ?bh21_a, subject: ?bh21_ms, dimension: ?bh21_md, position: ?bh21_mp, realm: ?bh21_mrm, privacy: ?bh21_mpv, owner_agent: ?bh21_moa, owner_principal: ?bh21_mop)
+                }
+                not exists {
+                    pattern ?bh21_c1: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: ?bh21_rm, privacy: ?bh21_cp1, owner_agent: ?bh21_coa1, owner_principal: ?bh21_cop1)
+                    pattern ?bh21_c2: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_cs2, relation_kind: ?bh21_ck2, target: ?bh21_co2, realm: ?bh21_crm2, privacy: ?bh21_cp2, owner_agent: ?bh21_coa2, owner_principal: ?bh21_cop2)
+                    where ?bh21_cs2 != ?bh21_rs
+                }
+                not exists {
+                    pattern ?bh21_c3: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: ?bh21_rm, privacy: ?bh21_cp3, owner_agent: ?bh21_coa3, owner_principal: ?bh21_cop3)
+                    pattern ?bh21_c4: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_cs4, relation_kind: ?bh21_ck4, target: ?bh21_co4, realm: ?bh21_crm4, privacy: ?bh21_cp4, owner_agent: ?bh21_coa4, owner_principal: ?bh21_cop4)
+                    where ?bh21_ck4 != ?bh21_rk
+                }
+                not exists {
+                    pattern ?bh21_c5: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: ?bh21_rm, privacy: ?bh21_cp5, owner_agent: ?bh21_coa5, owner_principal: ?bh21_cop5)
+                    pattern ?bh21_c6: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_cs6, relation_kind: ?bh21_ck6, target: ?bh21_co6, realm: ?bh21_crm6, privacy: ?bh21_cp6, owner_agent: ?bh21_coa6, owner_principal: ?bh21_cop6)
+                    where ?bh21_co6 != ?bh21_ro
+                }
+                not exists {
+                    pattern ?bh21_c7: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: ?bh21_rm, privacy: ?bh21_cp7, owner_agent: ?bh21_coa7, owner_principal: ?bh21_cop7)
+                    pattern ?bh21_c8: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_cs8, relation_kind: ?bh21_ck8, target: ?bh21_co8, realm: ?bh21_crm8, privacy: ?bh21_cp8, owner_agent: ?bh21_coa8, owner_principal: ?bh21_cop8)
+                    where ?bh21_crm8 != ?bh21_rm
+                }
+                not exists {
+                    pattern ?bh21_c9: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: ?bh21_rm, privacy: ?bh21_cp9, owner_agent: ?bh21_coa9, owner_principal: ?bh21_cop9)
+                    pattern ?bh21_c10: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_cs10, relation_kind: ?bh21_ck10, target: ?bh21_co10, realm: ?bh21_crm10, privacy: ?bh21_cp10, owner_agent: ?bh21_coa10, owner_principal: ?bh21_cop10)
+                    where ?bh21_cp10 != ?bh21_cp9
+                }
+                not exists {
+                    pattern ?bh21_c11: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: ?bh21_rm, privacy: ?bh21_cp11, owner_agent: ?bh21_coa11, owner_principal: ?bh21_cop11)
+                    pattern ?bh21_c12: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_cs12, relation_kind: ?bh21_ck12, target: ?bh21_co12, realm: ?bh21_crm12, privacy: ?bh21_cp12, owner_agent: ?bh21_coa12, owner_principal: ?bh21_cop12)
+                    where ?bh21_coa12 != ?bh21_coa11
+                }
+                not exists {
+                    pattern ?bh21_c13: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_rs, relation_kind: ?bh21_rk, target: ?bh21_ro, realm: ?bh21_rm, privacy: ?bh21_cp13, owner_agent: ?bh21_coa13, owner_principal: ?bh21_cop13)
+                    pattern ?bh21_c14: DomainRelationAssertion(assertion: ?bh21_a, subject: ?bh21_cs14, relation_kind: ?bh21_ck14, target: ?bh21_co14, realm: ?bh21_crm14, privacy: ?bh21_cp14, owner_agent: ?bh21_coa14, owner_principal: ?bh21_cop14)
+                    where ?bh21_cop14 != ?bh21_cop13
+                }
+                not exists {
+                    pattern ?bh21_ret: AssertionRetracted(assertion: ?bh21_a)
+                }
+                not exists {
+                    pattern ?bh21_sup: AssertionSuperseded(old_assertion: ?bh21_a, new_assertion: ?bh21_snew)
+                }
+                not exists {
+                    pattern ?bh21_src: SourceRevokedForAssertion(assertion: ?bh21_a)
+                }
+                alternative {
+                    branch {
+                        pattern ?bh21_als0: DomainRelationAssertion(
+                            assertion: ?bh21_a,
+                            subject: ?anchor,
+                            relation_kind: ?bh21_rk,
+                            target: ?bh21_ro,
+                            realm: ?bh21_rm,
+                            privacy: ?bh21_pvs0,
+                            owner_agent: ?bh21_oas0,
+                            owner_principal: ?bh21_ops0
+                        )
+                    }
+                    branch {
+                        pattern ?bh21_als1: ReferentAliasLink(provisional: ?bh21_rs, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?bh21_ast1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh21_asb1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh21_trs1)
+                                where ?bh21_trs1 >= 0
+                                pattern ?bh21_atts1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh21_rs)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh21_als2a: ReferentAliasLink(provisional: ?bh21_rs, canonical: ?bh21_ms2)
+                        pattern ?bh21_als2b: ReferentAliasLink(provisional: ?bh21_ms2, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?bh21_ast2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh21_asb2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh21_trs2)
+                                where ?bh21_trs2 >= 0
+                                pattern ?bh21_atts2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh21_rs)
+                                pattern ?bh21_atts2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh21_ms2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh21_alo0: DomainRelationAssertion(
+                            assertion: ?bh21_a,
+                            subject: ?bh21_rs,
+                            relation_kind: ?bh21_rk,
+                            target: ?mid1,
+                            realm: ?bh21_rm,
+                            privacy: ?bh21_pvo0,
+                            owner_agent: ?bh21_oao0,
+                            owner_principal: ?bh21_opo0
+                        )
+                    }
+                    branch {
+                        pattern ?bh21_alo1: ReferentAliasLink(provisional: ?bh21_ro, canonical: ?mid1)
+                        alternative {
+                            branch {
+                                pattern ?bh21_aot1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh21_aob1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh21_tro1)
+                                where ?bh21_tro1 >= 0
+                                pattern ?bh21_atto1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh21_ro)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh21_alo2a: ReferentAliasLink(provisional: ?bh21_ro, canonical: ?bh21_mo2)
+                        pattern ?bh21_alo2b: ReferentAliasLink(provisional: ?bh21_mo2, canonical: ?mid1)
+                        alternative {
+                            branch {
+                                pattern ?bh21_aot2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh21_aob2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh21_tro2)
+                                where ?bh21_tro2 >= 0
+                                pattern ?bh21_atto2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh21_ro)
+                                pattern ?bh21_atto2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh21_mo2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?m1_ct: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?m1_cb: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?m1_tr
+                        )
+                        pattern ?m1_att: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?mid1)
+                    }
+                }
+                not exists {
+                    pattern ?m1_out: ReferentAliasLink(provisional: ?mid1, canonical: ?m1_next)
+                }
+                not exists {
+                    pattern ?m1_w1: ReferentAliasLink(provisional: ?m1_wa, canonical: ?m1_wb)
+                    pattern ?m1_w2: ReferentAliasLink(provisional: ?m1_wb, canonical: ?m1_wc)
+                    pattern ?m1_w3: ReferentAliasLink(provisional: ?m1_wc, canonical: ?mid1)
+                }
+                not exists {
+                    alternative {
+                        branch {
+                            pattern ?m1_ci1: ReferentAliasLink(provisional: ?m1_cprov, canonical: ?mid1)
+                        }
+                        branch {
+                            pattern ?m1_ci2_1: ReferentAliasLink(provisional: ?m1_cprov, canonical: ?m1_cmin)
+                            pattern ?m1_ci2_2: ReferentAliasLink(provisional: ?m1_cmin, canonical: ?mid1)
+                        }
+                    }
+                    pattern ?m1_cw1: ReferentAliasLink(provisional: ?m1_cprov, canonical: ?m1_cu1)
+                    pattern ?m1_cw2: ReferentAliasLink(provisional: ?m1_cu1, canonical: ?m1_cu2)
+                    pattern ?m1_cw3: ReferentAliasLink(provisional: ?m1_cu2, canonical: ?m1_cu3)
+                }
+                not exists {
+                    alternative {
+                        branch {
+                            pattern ?m1_in1: ReferentAliasLink(provisional: ?m1_prov, canonical: ?mid1)
+                        }
+                        branch {
+                            pattern ?m1_in2_1: ReferentAliasLink(provisional: ?m1_prov, canonical: ?m1_m_in)
+                            pattern ?m1_in2_2: ReferentAliasLink(provisional: ?m1_m_in, canonical: ?mid1)
+                        }
+                    }
+                    alternative {
+                        branch {
+                            pattern ?m1_fk1: ReferentAliasLink(provisional: ?m1_prov, canonical: ?m1_other_sink)
+                        }
+                        branch {
+                            pattern ?m1_fk2_1: ReferentAliasLink(provisional: ?m1_prov, canonical: ?m1_m_out)
+                            pattern ?m1_fk2_2: ReferentAliasLink(provisional: ?m1_m_out, canonical: ?m1_other_sink)
+                        }
+                    }
+                    where ?m1_other_sink != ?mid1
+                    not exists {
+                        pattern ?m1_os_out: ReferentAliasLink(provisional: ?m1_other_sink, canonical: ?m1_os_next)
+                    }
+                }
+                pattern ?bh22_edge: TurnAdmittedReferentEdge(
+                    turn: ?turn,
+                    from_ref: ?mid1,
+                    to_ref: ?reachable
+                )
+                alternative {
+                    branch {
+                        pattern ?bh22_da_p: DomainRelationAssertion(
+                            assertion: ?bh22_a,
+                            subject: ?bh22_rs,
+                            relation_kind: ?bh22_rk,
+                            target: ?bh22_ro,
+                            realm: ?bh22_rm,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh22_da_u: DomainRelationAssertion(
+                            assertion: ?bh22_a,
+                            subject: ?bh22_rs,
+                            relation_kind: ?bh22_rk,
+                            target: ?bh22_ro,
+                            realm: ?bh22_rm,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?bh22_oau,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh22_da_e: DomainRelationAssertion(
+                            assertion: ?bh22_a,
+                            subject: ?bh22_rs,
+                            relation_kind: ?bh22_rk,
+                            target: ?bh22_ro,
+                            realm: ?bh22_rm,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?bh22_oae,
+                            owner_principal: ?bh22_gr
+                        )
+                        pattern ?bh22_eg: ExplicitScopeGrant(
+                            assertion: ?bh22_a,
+                            grantee_agent: ?agent,
+                            granted_by: ?bh22_gr
+                        )
+                        alternative {
+                            branch {
+                                pattern ?bh22_egt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?bh22_egb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?bh22_tr_eg
+                                )
+                                where ?bh22_tr_eg >= 0
+                                pattern ?bh22_att_eg: AttestedAssertionGrantHorizonComplete(
+                                    turn: ?turn,
+                                    assertion: ?bh22_a,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?bh22_egs1: ExplicitScopeGrant(assertion: ?bh22_a, grantee_agent: ?agent, granted_by: ?bh22_gr)
+                            pattern ?bh22_egs2: ExplicitScopeGrant(assertion: ?bh22_a, grantee_agent: ?agent, granted_by: ?bh22_ogr)
+                            where ?bh22_ogr != ?bh22_gr
+                        }
+                        not exists {
+                            pattern ?bh22_egrv: ScopeGrantRevoked(assertion: ?bh22_a, grantee_agent: ?agent)
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh22_rm1: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: forma_harness::world::AgentRealm, privacy: ?bh22_rp1, owner_agent: ?bh22_roa1, owner_principal: ?bh22_rop1)
+                    }
+                    branch {
+                        pattern ?bh22_rm2: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: forma_harness::world::CorpusRealm, privacy: ?bh22_rp2, owner_agent: ?bh22_roa2, owner_principal: ?bh22_rop2)
+                    }
+                    branch {
+                        pattern ?bh22_rm3: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: forma_harness::world::DomainRealm, privacy: ?bh22_rp3, owner_agent: ?bh22_roa3, owner_principal: ?bh22_rop3)
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh22_lct: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                    }
+                    branch {
+                        pattern ?bh22_lcb: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh22_tr_lc)
+                        where ?bh22_tr_lc >= 0
+                        pattern ?bh22_att_lc: AttestedAssertionLifecycleComplete(turn: ?turn, assertion: ?bh22_a)
+                    }
+                }
+                not exists {
+                    pattern ?bh22_mix: DimensionPositionAssertion(assertion: ?bh22_a, subject: ?bh22_ms, dimension: ?bh22_md, position: ?bh22_mp, realm: ?bh22_mrm, privacy: ?bh22_mpv, owner_agent: ?bh22_moa, owner_principal: ?bh22_mop)
+                }
+                not exists {
+                    pattern ?bh22_c1: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: ?bh22_rm, privacy: ?bh22_cp1, owner_agent: ?bh22_coa1, owner_principal: ?bh22_cop1)
+                    pattern ?bh22_c2: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_cs2, relation_kind: ?bh22_ck2, target: ?bh22_co2, realm: ?bh22_crm2, privacy: ?bh22_cp2, owner_agent: ?bh22_coa2, owner_principal: ?bh22_cop2)
+                    where ?bh22_cs2 != ?bh22_rs
+                }
+                not exists {
+                    pattern ?bh22_c3: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: ?bh22_rm, privacy: ?bh22_cp3, owner_agent: ?bh22_coa3, owner_principal: ?bh22_cop3)
+                    pattern ?bh22_c4: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_cs4, relation_kind: ?bh22_ck4, target: ?bh22_co4, realm: ?bh22_crm4, privacy: ?bh22_cp4, owner_agent: ?bh22_coa4, owner_principal: ?bh22_cop4)
+                    where ?bh22_ck4 != ?bh22_rk
+                }
+                not exists {
+                    pattern ?bh22_c5: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: ?bh22_rm, privacy: ?bh22_cp5, owner_agent: ?bh22_coa5, owner_principal: ?bh22_cop5)
+                    pattern ?bh22_c6: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_cs6, relation_kind: ?bh22_ck6, target: ?bh22_co6, realm: ?bh22_crm6, privacy: ?bh22_cp6, owner_agent: ?bh22_coa6, owner_principal: ?bh22_cop6)
+                    where ?bh22_co6 != ?bh22_ro
+                }
+                not exists {
+                    pattern ?bh22_c7: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: ?bh22_rm, privacy: ?bh22_cp7, owner_agent: ?bh22_coa7, owner_principal: ?bh22_cop7)
+                    pattern ?bh22_c8: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_cs8, relation_kind: ?bh22_ck8, target: ?bh22_co8, realm: ?bh22_crm8, privacy: ?bh22_cp8, owner_agent: ?bh22_coa8, owner_principal: ?bh22_cop8)
+                    where ?bh22_crm8 != ?bh22_rm
+                }
+                not exists {
+                    pattern ?bh22_c9: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: ?bh22_rm, privacy: ?bh22_cp9, owner_agent: ?bh22_coa9, owner_principal: ?bh22_cop9)
+                    pattern ?bh22_c10: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_cs10, relation_kind: ?bh22_ck10, target: ?bh22_co10, realm: ?bh22_crm10, privacy: ?bh22_cp10, owner_agent: ?bh22_coa10, owner_principal: ?bh22_cop10)
+                    where ?bh22_cp10 != ?bh22_cp9
+                }
+                not exists {
+                    pattern ?bh22_c11: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: ?bh22_rm, privacy: ?bh22_cp11, owner_agent: ?bh22_coa11, owner_principal: ?bh22_cop11)
+                    pattern ?bh22_c12: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_cs12, relation_kind: ?bh22_ck12, target: ?bh22_co12, realm: ?bh22_crm12, privacy: ?bh22_cp12, owner_agent: ?bh22_coa12, owner_principal: ?bh22_cop12)
+                    where ?bh22_coa12 != ?bh22_coa11
+                }
+                not exists {
+                    pattern ?bh22_c13: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_rs, relation_kind: ?bh22_rk, target: ?bh22_ro, realm: ?bh22_rm, privacy: ?bh22_cp13, owner_agent: ?bh22_coa13, owner_principal: ?bh22_cop13)
+                    pattern ?bh22_c14: DomainRelationAssertion(assertion: ?bh22_a, subject: ?bh22_cs14, relation_kind: ?bh22_ck14, target: ?bh22_co14, realm: ?bh22_crm14, privacy: ?bh22_cp14, owner_agent: ?bh22_coa14, owner_principal: ?bh22_cop14)
+                    where ?bh22_cop14 != ?bh22_cop13
+                }
+                not exists {
+                    pattern ?bh22_ret: AssertionRetracted(assertion: ?bh22_a)
+                }
+                not exists {
+                    pattern ?bh22_sup: AssertionSuperseded(old_assertion: ?bh22_a, new_assertion: ?bh22_snew)
+                }
+                not exists {
+                    pattern ?bh22_src: SourceRevokedForAssertion(assertion: ?bh22_a)
+                }
+                alternative {
+                    branch {
+                        pattern ?bh22_als0: DomainRelationAssertion(
+                            assertion: ?bh22_a,
+                            subject: ?mid1,
+                            relation_kind: ?bh22_rk,
+                            target: ?bh22_ro,
+                            realm: ?bh22_rm,
+                            privacy: ?bh22_pvs0,
+                            owner_agent: ?bh22_oas0,
+                            owner_principal: ?bh22_ops0
+                        )
+                    }
+                    branch {
+                        pattern ?bh22_als1: ReferentAliasLink(provisional: ?bh22_rs, canonical: ?mid1)
+                        alternative {
+                            branch {
+                                pattern ?bh22_ast1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh22_asb1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh22_trs1)
+                                where ?bh22_trs1 >= 0
+                                pattern ?bh22_atts1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh22_rs)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh22_als2a: ReferentAliasLink(provisional: ?bh22_rs, canonical: ?bh22_ms2)
+                        pattern ?bh22_als2b: ReferentAliasLink(provisional: ?bh22_ms2, canonical: ?mid1)
+                        alternative {
+                            branch {
+                                pattern ?bh22_ast2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh22_asb2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh22_trs2)
+                                where ?bh22_trs2 >= 0
+                                pattern ?bh22_atts2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh22_rs)
+                                pattern ?bh22_atts2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh22_ms2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh22_alo0: DomainRelationAssertion(
+                            assertion: ?bh22_a,
+                            subject: ?bh22_rs,
+                            relation_kind: ?bh22_rk,
+                            target: ?reachable,
+                            realm: ?bh22_rm,
+                            privacy: ?bh22_pvo0,
+                            owner_agent: ?bh22_oao0,
+                            owner_principal: ?bh22_opo0
+                        )
+                    }
+                    branch {
+                        pattern ?bh22_alo1: ReferentAliasLink(provisional: ?bh22_ro, canonical: ?reachable)
+                        alternative {
+                            branch {
+                                pattern ?bh22_aot1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh22_aob1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh22_tro1)
+                                where ?bh22_tro1 >= 0
+                                pattern ?bh22_atto1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh22_ro)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh22_alo2a: ReferentAliasLink(provisional: ?bh22_ro, canonical: ?bh22_mo2)
+                        pattern ?bh22_alo2b: ReferentAliasLink(provisional: ?bh22_mo2, canonical: ?reachable)
+                        alternative {
+                            branch {
+                                pattern ?bh22_aot2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh22_aob2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh22_tro2)
+                                where ?bh22_tro2 >= 0
+                                pattern ?bh22_atto2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh22_ro)
+                                pattern ?bh22_atto2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh22_mo2)
+                            }
+                        }
+                    }
+                }
+            }
+            branch {
+                pattern ?bh31_edge: TurnAdmittedReferentEdge(
+                    turn: ?turn,
+                    from_ref: ?anchor,
+                    to_ref: ?mid1_3
+                )
+                alternative {
+                    branch {
+                        pattern ?bh31_da_p: DomainRelationAssertion(
+                            assertion: ?bh31_a,
+                            subject: ?bh31_rs,
+                            relation_kind: ?bh31_rk,
+                            target: ?bh31_ro,
+                            realm: ?bh31_rm,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh31_da_u: DomainRelationAssertion(
+                            assertion: ?bh31_a,
+                            subject: ?bh31_rs,
+                            relation_kind: ?bh31_rk,
+                            target: ?bh31_ro,
+                            realm: ?bh31_rm,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?bh31_oau,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh31_da_e: DomainRelationAssertion(
+                            assertion: ?bh31_a,
+                            subject: ?bh31_rs,
+                            relation_kind: ?bh31_rk,
+                            target: ?bh31_ro,
+                            realm: ?bh31_rm,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?bh31_oae,
+                            owner_principal: ?bh31_gr
+                        )
+                        pattern ?bh31_eg: ExplicitScopeGrant(
+                            assertion: ?bh31_a,
+                            grantee_agent: ?agent,
+                            granted_by: ?bh31_gr
+                        )
+                        alternative {
+                            branch {
+                                pattern ?bh31_egt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?bh31_egb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?bh31_tr_eg
+                                )
+                                where ?bh31_tr_eg >= 0
+                                pattern ?bh31_att_eg: AttestedAssertionGrantHorizonComplete(
+                                    turn: ?turn,
+                                    assertion: ?bh31_a,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?bh31_egs1: ExplicitScopeGrant(assertion: ?bh31_a, grantee_agent: ?agent, granted_by: ?bh31_gr)
+                            pattern ?bh31_egs2: ExplicitScopeGrant(assertion: ?bh31_a, grantee_agent: ?agent, granted_by: ?bh31_ogr)
+                            where ?bh31_ogr != ?bh31_gr
+                        }
+                        not exists {
+                            pattern ?bh31_egrv: ScopeGrantRevoked(assertion: ?bh31_a, grantee_agent: ?agent)
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh31_rm1: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: forma_harness::world::AgentRealm, privacy: ?bh31_rp1, owner_agent: ?bh31_roa1, owner_principal: ?bh31_rop1)
+                    }
+                    branch {
+                        pattern ?bh31_rm2: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: forma_harness::world::CorpusRealm, privacy: ?bh31_rp2, owner_agent: ?bh31_roa2, owner_principal: ?bh31_rop2)
+                    }
+                    branch {
+                        pattern ?bh31_rm3: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: forma_harness::world::DomainRealm, privacy: ?bh31_rp3, owner_agent: ?bh31_roa3, owner_principal: ?bh31_rop3)
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh31_lct: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                    }
+                    branch {
+                        pattern ?bh31_lcb: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh31_tr_lc)
+                        where ?bh31_tr_lc >= 0
+                        pattern ?bh31_att_lc: AttestedAssertionLifecycleComplete(turn: ?turn, assertion: ?bh31_a)
+                    }
+                }
+                not exists {
+                    pattern ?bh31_mix: DimensionPositionAssertion(assertion: ?bh31_a, subject: ?bh31_ms, dimension: ?bh31_md, position: ?bh31_mp, realm: ?bh31_mrm, privacy: ?bh31_mpv, owner_agent: ?bh31_moa, owner_principal: ?bh31_mop)
+                }
+                not exists {
+                    pattern ?bh31_c1: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: ?bh31_rm, privacy: ?bh31_cp1, owner_agent: ?bh31_coa1, owner_principal: ?bh31_cop1)
+                    pattern ?bh31_c2: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_cs2, relation_kind: ?bh31_ck2, target: ?bh31_co2, realm: ?bh31_crm2, privacy: ?bh31_cp2, owner_agent: ?bh31_coa2, owner_principal: ?bh31_cop2)
+                    where ?bh31_cs2 != ?bh31_rs
+                }
+                not exists {
+                    pattern ?bh31_c3: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: ?bh31_rm, privacy: ?bh31_cp3, owner_agent: ?bh31_coa3, owner_principal: ?bh31_cop3)
+                    pattern ?bh31_c4: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_cs4, relation_kind: ?bh31_ck4, target: ?bh31_co4, realm: ?bh31_crm4, privacy: ?bh31_cp4, owner_agent: ?bh31_coa4, owner_principal: ?bh31_cop4)
+                    where ?bh31_ck4 != ?bh31_rk
+                }
+                not exists {
+                    pattern ?bh31_c5: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: ?bh31_rm, privacy: ?bh31_cp5, owner_agent: ?bh31_coa5, owner_principal: ?bh31_cop5)
+                    pattern ?bh31_c6: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_cs6, relation_kind: ?bh31_ck6, target: ?bh31_co6, realm: ?bh31_crm6, privacy: ?bh31_cp6, owner_agent: ?bh31_coa6, owner_principal: ?bh31_cop6)
+                    where ?bh31_co6 != ?bh31_ro
+                }
+                not exists {
+                    pattern ?bh31_c7: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: ?bh31_rm, privacy: ?bh31_cp7, owner_agent: ?bh31_coa7, owner_principal: ?bh31_cop7)
+                    pattern ?bh31_c8: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_cs8, relation_kind: ?bh31_ck8, target: ?bh31_co8, realm: ?bh31_crm8, privacy: ?bh31_cp8, owner_agent: ?bh31_coa8, owner_principal: ?bh31_cop8)
+                    where ?bh31_crm8 != ?bh31_rm
+                }
+                not exists {
+                    pattern ?bh31_c9: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: ?bh31_rm, privacy: ?bh31_cp9, owner_agent: ?bh31_coa9, owner_principal: ?bh31_cop9)
+                    pattern ?bh31_c10: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_cs10, relation_kind: ?bh31_ck10, target: ?bh31_co10, realm: ?bh31_crm10, privacy: ?bh31_cp10, owner_agent: ?bh31_coa10, owner_principal: ?bh31_cop10)
+                    where ?bh31_cp10 != ?bh31_cp9
+                }
+                not exists {
+                    pattern ?bh31_c11: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: ?bh31_rm, privacy: ?bh31_cp11, owner_agent: ?bh31_coa11, owner_principal: ?bh31_cop11)
+                    pattern ?bh31_c12: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_cs12, relation_kind: ?bh31_ck12, target: ?bh31_co12, realm: ?bh31_crm12, privacy: ?bh31_cp12, owner_agent: ?bh31_coa12, owner_principal: ?bh31_cop12)
+                    where ?bh31_coa12 != ?bh31_coa11
+                }
+                not exists {
+                    pattern ?bh31_c13: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_rs, relation_kind: ?bh31_rk, target: ?bh31_ro, realm: ?bh31_rm, privacy: ?bh31_cp13, owner_agent: ?bh31_coa13, owner_principal: ?bh31_cop13)
+                    pattern ?bh31_c14: DomainRelationAssertion(assertion: ?bh31_a, subject: ?bh31_cs14, relation_kind: ?bh31_ck14, target: ?bh31_co14, realm: ?bh31_crm14, privacy: ?bh31_cp14, owner_agent: ?bh31_coa14, owner_principal: ?bh31_cop14)
+                    where ?bh31_cop14 != ?bh31_cop13
+                }
+                not exists {
+                    pattern ?bh31_ret: AssertionRetracted(assertion: ?bh31_a)
+                }
+                not exists {
+                    pattern ?bh31_sup: AssertionSuperseded(old_assertion: ?bh31_a, new_assertion: ?bh31_snew)
+                }
+                not exists {
+                    pattern ?bh31_src: SourceRevokedForAssertion(assertion: ?bh31_a)
+                }
+                alternative {
+                    branch {
+                        pattern ?bh31_als0: DomainRelationAssertion(
+                            assertion: ?bh31_a,
+                            subject: ?anchor,
+                            relation_kind: ?bh31_rk,
+                            target: ?bh31_ro,
+                            realm: ?bh31_rm,
+                            privacy: ?bh31_pvs0,
+                            owner_agent: ?bh31_oas0,
+                            owner_principal: ?bh31_ops0
+                        )
+                    }
+                    branch {
+                        pattern ?bh31_als1: ReferentAliasLink(provisional: ?bh31_rs, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?bh31_ast1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh31_asb1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh31_trs1)
+                                where ?bh31_trs1 >= 0
+                                pattern ?bh31_atts1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh31_rs)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh31_als2a: ReferentAliasLink(provisional: ?bh31_rs, canonical: ?bh31_ms2)
+                        pattern ?bh31_als2b: ReferentAliasLink(provisional: ?bh31_ms2, canonical: ?anchor)
+                        alternative {
+                            branch {
+                                pattern ?bh31_ast2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh31_asb2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh31_trs2)
+                                where ?bh31_trs2 >= 0
+                                pattern ?bh31_atts2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh31_rs)
+                                pattern ?bh31_atts2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh31_ms2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh31_alo0: DomainRelationAssertion(
+                            assertion: ?bh31_a,
+                            subject: ?bh31_rs,
+                            relation_kind: ?bh31_rk,
+                            target: ?mid1_3,
+                            realm: ?bh31_rm,
+                            privacy: ?bh31_pvo0,
+                            owner_agent: ?bh31_oao0,
+                            owner_principal: ?bh31_opo0
+                        )
+                    }
+                    branch {
+                        pattern ?bh31_alo1: ReferentAliasLink(provisional: ?bh31_ro, canonical: ?mid1_3)
+                        alternative {
+                            branch {
+                                pattern ?bh31_aot1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh31_aob1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh31_tro1)
+                                where ?bh31_tro1 >= 0
+                                pattern ?bh31_atto1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh31_ro)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh31_alo2a: ReferentAliasLink(provisional: ?bh31_ro, canonical: ?bh31_mo2)
+                        pattern ?bh31_alo2b: ReferentAliasLink(provisional: ?bh31_mo2, canonical: ?mid1_3)
+                        alternative {
+                            branch {
+                                pattern ?bh31_aot2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh31_aob2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh31_tro2)
+                                where ?bh31_tro2 >= 0
+                                pattern ?bh31_atto2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh31_ro)
+                                pattern ?bh31_atto2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh31_mo2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?m13_ct: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?m13_cb: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?m13_tr
+                        )
+                        pattern ?m13_att: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?mid1_3)
+                    }
+                }
+                not exists {
+                    pattern ?m13_out: ReferentAliasLink(provisional: ?mid1_3, canonical: ?m13_next)
+                }
+                not exists {
+                    pattern ?m13_w1: ReferentAliasLink(provisional: ?m13_wa, canonical: ?m13_wb)
+                    pattern ?m13_w2: ReferentAliasLink(provisional: ?m13_wb, canonical: ?m13_wc)
+                    pattern ?m13_w3: ReferentAliasLink(provisional: ?m13_wc, canonical: ?mid1_3)
+                }
+                not exists {
+                    alternative {
+                        branch {
+                            pattern ?m13_ci1: ReferentAliasLink(provisional: ?m13_cprov, canonical: ?mid1_3)
+                        }
+                        branch {
+                            pattern ?m13_ci2_1: ReferentAliasLink(provisional: ?m13_cprov, canonical: ?m13_cmin)
+                            pattern ?m13_ci2_2: ReferentAliasLink(provisional: ?m13_cmin, canonical: ?mid1_3)
+                        }
+                    }
+                    pattern ?m13_cw1: ReferentAliasLink(provisional: ?m13_cprov, canonical: ?m13_cu1)
+                    pattern ?m13_cw2: ReferentAliasLink(provisional: ?m13_cu1, canonical: ?m13_cu2)
+                    pattern ?m13_cw3: ReferentAliasLink(provisional: ?m13_cu2, canonical: ?m13_cu3)
+                }
+                not exists {
+                    alternative {
+                        branch {
+                            pattern ?m13_in1: ReferentAliasLink(provisional: ?m13_prov, canonical: ?mid1_3)
+                        }
+                        branch {
+                            pattern ?m13_in2_1: ReferentAliasLink(provisional: ?m13_prov, canonical: ?m13_m_in)
+                            pattern ?m13_in2_2: ReferentAliasLink(provisional: ?m13_m_in, canonical: ?mid1_3)
+                        }
+                    }
+                    alternative {
+                        branch {
+                            pattern ?m13_fk1: ReferentAliasLink(provisional: ?m13_prov, canonical: ?m13_other_sink)
+                        }
+                        branch {
+                            pattern ?m13_fk2_1: ReferentAliasLink(provisional: ?m13_prov, canonical: ?m13_m_out)
+                            pattern ?m13_fk2_2: ReferentAliasLink(provisional: ?m13_m_out, canonical: ?m13_other_sink)
+                        }
+                    }
+                    where ?m13_other_sink != ?mid1_3
+                    not exists {
+                        pattern ?m13_os_out: ReferentAliasLink(provisional: ?m13_other_sink, canonical: ?m13_os_next)
+                    }
+                }
+                pattern ?bh32_edge: TurnAdmittedReferentEdge(
+                    turn: ?turn,
+                    from_ref: ?mid1_3,
+                    to_ref: ?mid2_3
+                )
+                alternative {
+                    branch {
+                        pattern ?bh32_da_p: DomainRelationAssertion(
+                            assertion: ?bh32_a,
+                            subject: ?bh32_rs,
+                            relation_kind: ?bh32_rk,
+                            target: ?bh32_ro,
+                            realm: ?bh32_rm,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh32_da_u: DomainRelationAssertion(
+                            assertion: ?bh32_a,
+                            subject: ?bh32_rs,
+                            relation_kind: ?bh32_rk,
+                            target: ?bh32_ro,
+                            realm: ?bh32_rm,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?bh32_oau,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh32_da_e: DomainRelationAssertion(
+                            assertion: ?bh32_a,
+                            subject: ?bh32_rs,
+                            relation_kind: ?bh32_rk,
+                            target: ?bh32_ro,
+                            realm: ?bh32_rm,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?bh32_oae,
+                            owner_principal: ?bh32_gr
+                        )
+                        pattern ?bh32_eg: ExplicitScopeGrant(
+                            assertion: ?bh32_a,
+                            grantee_agent: ?agent,
+                            granted_by: ?bh32_gr
+                        )
+                        alternative {
+                            branch {
+                                pattern ?bh32_egt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?bh32_egb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?bh32_tr_eg
+                                )
+                                where ?bh32_tr_eg >= 0
+                                pattern ?bh32_att_eg: AttestedAssertionGrantHorizonComplete(
+                                    turn: ?turn,
+                                    assertion: ?bh32_a,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?bh32_egs1: ExplicitScopeGrant(assertion: ?bh32_a, grantee_agent: ?agent, granted_by: ?bh32_gr)
+                            pattern ?bh32_egs2: ExplicitScopeGrant(assertion: ?bh32_a, grantee_agent: ?agent, granted_by: ?bh32_ogr)
+                            where ?bh32_ogr != ?bh32_gr
+                        }
+                        not exists {
+                            pattern ?bh32_egrv: ScopeGrantRevoked(assertion: ?bh32_a, grantee_agent: ?agent)
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh32_rm1: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: forma_harness::world::AgentRealm, privacy: ?bh32_rp1, owner_agent: ?bh32_roa1, owner_principal: ?bh32_rop1)
+                    }
+                    branch {
+                        pattern ?bh32_rm2: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: forma_harness::world::CorpusRealm, privacy: ?bh32_rp2, owner_agent: ?bh32_roa2, owner_principal: ?bh32_rop2)
+                    }
+                    branch {
+                        pattern ?bh32_rm3: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: forma_harness::world::DomainRealm, privacy: ?bh32_rp3, owner_agent: ?bh32_roa3, owner_principal: ?bh32_rop3)
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh32_lct: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                    }
+                    branch {
+                        pattern ?bh32_lcb: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh32_tr_lc)
+                        where ?bh32_tr_lc >= 0
+                        pattern ?bh32_att_lc: AttestedAssertionLifecycleComplete(turn: ?turn, assertion: ?bh32_a)
+                    }
+                }
+                not exists {
+                    pattern ?bh32_mix: DimensionPositionAssertion(assertion: ?bh32_a, subject: ?bh32_ms, dimension: ?bh32_md, position: ?bh32_mp, realm: ?bh32_mrm, privacy: ?bh32_mpv, owner_agent: ?bh32_moa, owner_principal: ?bh32_mop)
+                }
+                not exists {
+                    pattern ?bh32_c1: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: ?bh32_rm, privacy: ?bh32_cp1, owner_agent: ?bh32_coa1, owner_principal: ?bh32_cop1)
+                    pattern ?bh32_c2: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_cs2, relation_kind: ?bh32_ck2, target: ?bh32_co2, realm: ?bh32_crm2, privacy: ?bh32_cp2, owner_agent: ?bh32_coa2, owner_principal: ?bh32_cop2)
+                    where ?bh32_cs2 != ?bh32_rs
+                }
+                not exists {
+                    pattern ?bh32_c3: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: ?bh32_rm, privacy: ?bh32_cp3, owner_agent: ?bh32_coa3, owner_principal: ?bh32_cop3)
+                    pattern ?bh32_c4: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_cs4, relation_kind: ?bh32_ck4, target: ?bh32_co4, realm: ?bh32_crm4, privacy: ?bh32_cp4, owner_agent: ?bh32_coa4, owner_principal: ?bh32_cop4)
+                    where ?bh32_ck4 != ?bh32_rk
+                }
+                not exists {
+                    pattern ?bh32_c5: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: ?bh32_rm, privacy: ?bh32_cp5, owner_agent: ?bh32_coa5, owner_principal: ?bh32_cop5)
+                    pattern ?bh32_c6: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_cs6, relation_kind: ?bh32_ck6, target: ?bh32_co6, realm: ?bh32_crm6, privacy: ?bh32_cp6, owner_agent: ?bh32_coa6, owner_principal: ?bh32_cop6)
+                    where ?bh32_co6 != ?bh32_ro
+                }
+                not exists {
+                    pattern ?bh32_c7: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: ?bh32_rm, privacy: ?bh32_cp7, owner_agent: ?bh32_coa7, owner_principal: ?bh32_cop7)
+                    pattern ?bh32_c8: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_cs8, relation_kind: ?bh32_ck8, target: ?bh32_co8, realm: ?bh32_crm8, privacy: ?bh32_cp8, owner_agent: ?bh32_coa8, owner_principal: ?bh32_cop8)
+                    where ?bh32_crm8 != ?bh32_rm
+                }
+                not exists {
+                    pattern ?bh32_c9: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: ?bh32_rm, privacy: ?bh32_cp9, owner_agent: ?bh32_coa9, owner_principal: ?bh32_cop9)
+                    pattern ?bh32_c10: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_cs10, relation_kind: ?bh32_ck10, target: ?bh32_co10, realm: ?bh32_crm10, privacy: ?bh32_cp10, owner_agent: ?bh32_coa10, owner_principal: ?bh32_cop10)
+                    where ?bh32_cp10 != ?bh32_cp9
+                }
+                not exists {
+                    pattern ?bh32_c11: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: ?bh32_rm, privacy: ?bh32_cp11, owner_agent: ?bh32_coa11, owner_principal: ?bh32_cop11)
+                    pattern ?bh32_c12: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_cs12, relation_kind: ?bh32_ck12, target: ?bh32_co12, realm: ?bh32_crm12, privacy: ?bh32_cp12, owner_agent: ?bh32_coa12, owner_principal: ?bh32_cop12)
+                    where ?bh32_coa12 != ?bh32_coa11
+                }
+                not exists {
+                    pattern ?bh32_c13: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_rs, relation_kind: ?bh32_rk, target: ?bh32_ro, realm: ?bh32_rm, privacy: ?bh32_cp13, owner_agent: ?bh32_coa13, owner_principal: ?bh32_cop13)
+                    pattern ?bh32_c14: DomainRelationAssertion(assertion: ?bh32_a, subject: ?bh32_cs14, relation_kind: ?bh32_ck14, target: ?bh32_co14, realm: ?bh32_crm14, privacy: ?bh32_cp14, owner_agent: ?bh32_coa14, owner_principal: ?bh32_cop14)
+                    where ?bh32_cop14 != ?bh32_cop13
+                }
+                not exists {
+                    pattern ?bh32_ret: AssertionRetracted(assertion: ?bh32_a)
+                }
+                not exists {
+                    pattern ?bh32_sup: AssertionSuperseded(old_assertion: ?bh32_a, new_assertion: ?bh32_snew)
+                }
+                not exists {
+                    pattern ?bh32_src: SourceRevokedForAssertion(assertion: ?bh32_a)
+                }
+                alternative {
+                    branch {
+                        pattern ?bh32_als0: DomainRelationAssertion(
+                            assertion: ?bh32_a,
+                            subject: ?mid1_3,
+                            relation_kind: ?bh32_rk,
+                            target: ?bh32_ro,
+                            realm: ?bh32_rm,
+                            privacy: ?bh32_pvs0,
+                            owner_agent: ?bh32_oas0,
+                            owner_principal: ?bh32_ops0
+                        )
+                    }
+                    branch {
+                        pattern ?bh32_als1: ReferentAliasLink(provisional: ?bh32_rs, canonical: ?mid1_3)
+                        alternative {
+                            branch {
+                                pattern ?bh32_ast1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh32_asb1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh32_trs1)
+                                where ?bh32_trs1 >= 0
+                                pattern ?bh32_atts1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh32_rs)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh32_als2a: ReferentAliasLink(provisional: ?bh32_rs, canonical: ?bh32_ms2)
+                        pattern ?bh32_als2b: ReferentAliasLink(provisional: ?bh32_ms2, canonical: ?mid1_3)
+                        alternative {
+                            branch {
+                                pattern ?bh32_ast2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh32_asb2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh32_trs2)
+                                where ?bh32_trs2 >= 0
+                                pattern ?bh32_atts2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh32_rs)
+                                pattern ?bh32_atts2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh32_ms2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh32_alo0: DomainRelationAssertion(
+                            assertion: ?bh32_a,
+                            subject: ?bh32_rs,
+                            relation_kind: ?bh32_rk,
+                            target: ?mid2_3,
+                            realm: ?bh32_rm,
+                            privacy: ?bh32_pvo0,
+                            owner_agent: ?bh32_oao0,
+                            owner_principal: ?bh32_opo0
+                        )
+                    }
+                    branch {
+                        pattern ?bh32_alo1: ReferentAliasLink(provisional: ?bh32_ro, canonical: ?mid2_3)
+                        alternative {
+                            branch {
+                                pattern ?bh32_aot1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh32_aob1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh32_tro1)
+                                where ?bh32_tro1 >= 0
+                                pattern ?bh32_atto1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh32_ro)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh32_alo2a: ReferentAliasLink(provisional: ?bh32_ro, canonical: ?bh32_mo2)
+                        pattern ?bh32_alo2b: ReferentAliasLink(provisional: ?bh32_mo2, canonical: ?mid2_3)
+                        alternative {
+                            branch {
+                                pattern ?bh32_aot2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh32_aob2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh32_tro2)
+                                where ?bh32_tro2 >= 0
+                                pattern ?bh32_atto2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh32_ro)
+                                pattern ?bh32_atto2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh32_mo2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?m23_ct: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?m23_cb: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?m23_tr
+                        )
+                        pattern ?m23_att: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?mid2_3)
+                    }
+                }
+                not exists {
+                    pattern ?m23_out: ReferentAliasLink(provisional: ?mid2_3, canonical: ?m23_next)
+                }
+                not exists {
+                    pattern ?m23_w1: ReferentAliasLink(provisional: ?m23_wa, canonical: ?m23_wb)
+                    pattern ?m23_w2: ReferentAliasLink(provisional: ?m23_wb, canonical: ?m23_wc)
+                    pattern ?m23_w3: ReferentAliasLink(provisional: ?m23_wc, canonical: ?mid2_3)
+                }
+                not exists {
+                    alternative {
+                        branch {
+                            pattern ?m23_ci1: ReferentAliasLink(provisional: ?m23_cprov, canonical: ?mid2_3)
+                        }
+                        branch {
+                            pattern ?m23_ci2_1: ReferentAliasLink(provisional: ?m23_cprov, canonical: ?m23_cmin)
+                            pattern ?m23_ci2_2: ReferentAliasLink(provisional: ?m23_cmin, canonical: ?mid2_3)
+                        }
+                    }
+                    pattern ?m23_cw1: ReferentAliasLink(provisional: ?m23_cprov, canonical: ?m23_cu1)
+                    pattern ?m23_cw2: ReferentAliasLink(provisional: ?m23_cu1, canonical: ?m23_cu2)
+                    pattern ?m23_cw3: ReferentAliasLink(provisional: ?m23_cu2, canonical: ?m23_cu3)
+                }
+                not exists {
+                    alternative {
+                        branch {
+                            pattern ?m23_in1: ReferentAliasLink(provisional: ?m23_prov, canonical: ?mid2_3)
+                        }
+                        branch {
+                            pattern ?m23_in2_1: ReferentAliasLink(provisional: ?m23_prov, canonical: ?m23_m_in)
+                            pattern ?m23_in2_2: ReferentAliasLink(provisional: ?m23_m_in, canonical: ?mid2_3)
+                        }
+                    }
+                    alternative {
+                        branch {
+                            pattern ?m23_fk1: ReferentAliasLink(provisional: ?m23_prov, canonical: ?m23_other_sink)
+                        }
+                        branch {
+                            pattern ?m23_fk2_1: ReferentAliasLink(provisional: ?m23_prov, canonical: ?m23_m_out)
+                            pattern ?m23_fk2_2: ReferentAliasLink(provisional: ?m23_m_out, canonical: ?m23_other_sink)
+                        }
+                    }
+                    where ?m23_other_sink != ?mid2_3
+                    not exists {
+                        pattern ?m23_os_out: ReferentAliasLink(provisional: ?m23_other_sink, canonical: ?m23_os_next)
+                    }
+                }
+                pattern ?bh33_edge: TurnAdmittedReferentEdge(
+                    turn: ?turn,
+                    from_ref: ?mid2_3,
+                    to_ref: ?reachable
+                )
+                alternative {
+                    branch {
+                        pattern ?bh33_da_p: DomainRelationAssertion(
+                            assertion: ?bh33_a,
+                            subject: ?bh33_rs,
+                            relation_kind: ?bh33_rk,
+                            target: ?bh33_ro,
+                            realm: ?bh33_rm,
+                            privacy: forma_harness::world::AgentPrivate,
+                            owner_agent: ?agent,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh33_da_u: DomainRelationAssertion(
+                            assertion: ?bh33_a,
+                            subject: ?bh33_rs,
+                            relation_kind: ?bh33_rk,
+                            target: ?bh33_ro,
+                            realm: ?bh33_rm,
+                            privacy: forma_harness::world::UserShared,
+                            owner_agent: ?bh33_oau,
+                            owner_principal: ?principal
+                        )
+                    }
+                    branch {
+                        pattern ?bh33_da_e: DomainRelationAssertion(
+                            assertion: ?bh33_a,
+                            subject: ?bh33_rs,
+                            relation_kind: ?bh33_rk,
+                            target: ?bh33_ro,
+                            realm: ?bh33_rm,
+                            privacy: forma_harness::world::ExplicitlyShared,
+                            owner_agent: ?bh33_oae,
+                            owner_principal: ?bh33_gr
+                        )
+                        pattern ?bh33_eg: ExplicitScopeGrant(
+                            assertion: ?bh33_a,
+                            grantee_agent: ?agent,
+                            granted_by: ?bh33_gr
+                        )
+                        alternative {
+                            branch {
+                                pattern ?bh33_egt: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::TotalCoverage,
+                                    truncated_edges: 0
+                                )
+                            }
+                            branch {
+                                pattern ?bh33_egb: CoverageReceipt(
+                                    turn: ?turn,
+                                    mode: forma_harness::world::BoundedCoverage,
+                                    truncated_edges: ?bh33_tr_eg
+                                )
+                                where ?bh33_tr_eg >= 0
+                                pattern ?bh33_att_eg: AttestedAssertionGrantHorizonComplete(
+                                    turn: ?turn,
+                                    assertion: ?bh33_a,
+                                    grantee_agent: ?agent
+                                )
+                            }
+                        }
+                        not exists {
+                            pattern ?bh33_egs1: ExplicitScopeGrant(assertion: ?bh33_a, grantee_agent: ?agent, granted_by: ?bh33_gr)
+                            pattern ?bh33_egs2: ExplicitScopeGrant(assertion: ?bh33_a, grantee_agent: ?agent, granted_by: ?bh33_ogr)
+                            where ?bh33_ogr != ?bh33_gr
+                        }
+                        not exists {
+                            pattern ?bh33_egrv: ScopeGrantRevoked(assertion: ?bh33_a, grantee_agent: ?agent)
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh33_rm1: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: forma_harness::world::AgentRealm, privacy: ?bh33_rp1, owner_agent: ?bh33_roa1, owner_principal: ?bh33_rop1)
+                    }
+                    branch {
+                        pattern ?bh33_rm2: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: forma_harness::world::CorpusRealm, privacy: ?bh33_rp2, owner_agent: ?bh33_roa2, owner_principal: ?bh33_rop2)
+                    }
+                    branch {
+                        pattern ?bh33_rm3: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: forma_harness::world::DomainRealm, privacy: ?bh33_rp3, owner_agent: ?bh33_roa3, owner_principal: ?bh33_rop3)
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh33_lct: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                    }
+                    branch {
+                        pattern ?bh33_lcb: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh33_tr_lc)
+                        where ?bh33_tr_lc >= 0
+                        pattern ?bh33_att_lc: AttestedAssertionLifecycleComplete(turn: ?turn, assertion: ?bh33_a)
+                    }
+                }
+                not exists {
+                    pattern ?bh33_mix: DimensionPositionAssertion(assertion: ?bh33_a, subject: ?bh33_ms, dimension: ?bh33_md, position: ?bh33_mp, realm: ?bh33_mrm, privacy: ?bh33_mpv, owner_agent: ?bh33_moa, owner_principal: ?bh33_mop)
+                }
+                not exists {
+                    pattern ?bh33_c1: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: ?bh33_rm, privacy: ?bh33_cp1, owner_agent: ?bh33_coa1, owner_principal: ?bh33_cop1)
+                    pattern ?bh33_c2: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_cs2, relation_kind: ?bh33_ck2, target: ?bh33_co2, realm: ?bh33_crm2, privacy: ?bh33_cp2, owner_agent: ?bh33_coa2, owner_principal: ?bh33_cop2)
+                    where ?bh33_cs2 != ?bh33_rs
+                }
+                not exists {
+                    pattern ?bh33_c3: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: ?bh33_rm, privacy: ?bh33_cp3, owner_agent: ?bh33_coa3, owner_principal: ?bh33_cop3)
+                    pattern ?bh33_c4: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_cs4, relation_kind: ?bh33_ck4, target: ?bh33_co4, realm: ?bh33_crm4, privacy: ?bh33_cp4, owner_agent: ?bh33_coa4, owner_principal: ?bh33_cop4)
+                    where ?bh33_ck4 != ?bh33_rk
+                }
+                not exists {
+                    pattern ?bh33_c5: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: ?bh33_rm, privacy: ?bh33_cp5, owner_agent: ?bh33_coa5, owner_principal: ?bh33_cop5)
+                    pattern ?bh33_c6: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_cs6, relation_kind: ?bh33_ck6, target: ?bh33_co6, realm: ?bh33_crm6, privacy: ?bh33_cp6, owner_agent: ?bh33_coa6, owner_principal: ?bh33_cop6)
+                    where ?bh33_co6 != ?bh33_ro
+                }
+                not exists {
+                    pattern ?bh33_c7: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: ?bh33_rm, privacy: ?bh33_cp7, owner_agent: ?bh33_coa7, owner_principal: ?bh33_cop7)
+                    pattern ?bh33_c8: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_cs8, relation_kind: ?bh33_ck8, target: ?bh33_co8, realm: ?bh33_crm8, privacy: ?bh33_cp8, owner_agent: ?bh33_coa8, owner_principal: ?bh33_cop8)
+                    where ?bh33_crm8 != ?bh33_rm
+                }
+                not exists {
+                    pattern ?bh33_c9: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: ?bh33_rm, privacy: ?bh33_cp9, owner_agent: ?bh33_coa9, owner_principal: ?bh33_cop9)
+                    pattern ?bh33_c10: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_cs10, relation_kind: ?bh33_ck10, target: ?bh33_co10, realm: ?bh33_crm10, privacy: ?bh33_cp10, owner_agent: ?bh33_coa10, owner_principal: ?bh33_cop10)
+                    where ?bh33_cp10 != ?bh33_cp9
+                }
+                not exists {
+                    pattern ?bh33_c11: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: ?bh33_rm, privacy: ?bh33_cp11, owner_agent: ?bh33_coa11, owner_principal: ?bh33_cop11)
+                    pattern ?bh33_c12: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_cs12, relation_kind: ?bh33_ck12, target: ?bh33_co12, realm: ?bh33_crm12, privacy: ?bh33_cp12, owner_agent: ?bh33_coa12, owner_principal: ?bh33_cop12)
+                    where ?bh33_coa12 != ?bh33_coa11
+                }
+                not exists {
+                    pattern ?bh33_c13: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_rs, relation_kind: ?bh33_rk, target: ?bh33_ro, realm: ?bh33_rm, privacy: ?bh33_cp13, owner_agent: ?bh33_coa13, owner_principal: ?bh33_cop13)
+                    pattern ?bh33_c14: DomainRelationAssertion(assertion: ?bh33_a, subject: ?bh33_cs14, relation_kind: ?bh33_ck14, target: ?bh33_co14, realm: ?bh33_crm14, privacy: ?bh33_cp14, owner_agent: ?bh33_coa14, owner_principal: ?bh33_cop14)
+                    where ?bh33_cop14 != ?bh33_cop13
+                }
+                not exists {
+                    pattern ?bh33_ret: AssertionRetracted(assertion: ?bh33_a)
+                }
+                not exists {
+                    pattern ?bh33_sup: AssertionSuperseded(old_assertion: ?bh33_a, new_assertion: ?bh33_snew)
+                }
+                not exists {
+                    pattern ?bh33_src: SourceRevokedForAssertion(assertion: ?bh33_a)
+                }
+                alternative {
+                    branch {
+                        pattern ?bh33_als0: DomainRelationAssertion(
+                            assertion: ?bh33_a,
+                            subject: ?mid2_3,
+                            relation_kind: ?bh33_rk,
+                            target: ?bh33_ro,
+                            realm: ?bh33_rm,
+                            privacy: ?bh33_pvs0,
+                            owner_agent: ?bh33_oas0,
+                            owner_principal: ?bh33_ops0
+                        )
+                    }
+                    branch {
+                        pattern ?bh33_als1: ReferentAliasLink(provisional: ?bh33_rs, canonical: ?mid2_3)
+                        alternative {
+                            branch {
+                                pattern ?bh33_ast1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh33_asb1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh33_trs1)
+                                where ?bh33_trs1 >= 0
+                                pattern ?bh33_atts1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh33_rs)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh33_als2a: ReferentAliasLink(provisional: ?bh33_rs, canonical: ?bh33_ms2)
+                        pattern ?bh33_als2b: ReferentAliasLink(provisional: ?bh33_ms2, canonical: ?mid2_3)
+                        alternative {
+                            branch {
+                                pattern ?bh33_ast2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh33_asb2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh33_trs2)
+                                where ?bh33_trs2 >= 0
+                                pattern ?bh33_atts2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh33_rs)
+                                pattern ?bh33_atts2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh33_ms2)
+                            }
+                        }
+                    }
+                }
+                alternative {
+                    branch {
+                        pattern ?bh33_alo0: DomainRelationAssertion(
+                            assertion: ?bh33_a,
+                            subject: ?bh33_rs,
+                            relation_kind: ?bh33_rk,
+                            target: ?reachable,
+                            realm: ?bh33_rm,
+                            privacy: ?bh33_pvo0,
+                            owner_agent: ?bh33_oao0,
+                            owner_principal: ?bh33_opo0
+                        )
+                    }
+                    branch {
+                        pattern ?bh33_alo1: ReferentAliasLink(provisional: ?bh33_ro, canonical: ?reachable)
+                        alternative {
+                            branch {
+                                pattern ?bh33_aot1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh33_aob1: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh33_tro1)
+                                where ?bh33_tro1 >= 0
+                                pattern ?bh33_atto1: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh33_ro)
+                            }
+                        }
+                    }
+                    branch {
+                        pattern ?bh33_alo2a: ReferentAliasLink(provisional: ?bh33_ro, canonical: ?bh33_mo2)
+                        pattern ?bh33_alo2b: ReferentAliasLink(provisional: ?bh33_mo2, canonical: ?reachable)
+                        alternative {
+                            branch {
+                                pattern ?bh33_aot2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::TotalCoverage, truncated_edges: 0)
+                            }
+                            branch {
+                                pattern ?bh33_aob2: CoverageReceipt(turn: ?turn, mode: forma_harness::world::BoundedCoverage, truncated_edges: ?bh33_tro2)
+                                where ?bh33_tro2 >= 0
+                                pattern ?bh33_atto2a: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh33_ro)
+                                pattern ?bh33_atto2b: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?bh33_mo2)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        alternative {
+            branch {
+                pattern ?rch_ct: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::TotalCoverage,
+                    truncated_edges: 0
+                )
+            }
+            branch {
+                pattern ?rch_cb: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::BoundedCoverage,
+                    truncated_edges: ?rch_tr
+                )
+                pattern ?rch_att: AttestedReferentAliasHorizonComplete(turn: ?turn, referent: ?reachable)
+            }
+        }
+        not exists {
+            pattern ?rch_out: ReferentAliasLink(provisional: ?reachable, canonical: ?rch_next)
+        }
+        not exists {
+            pattern ?rch_w1: ReferentAliasLink(provisional: ?rch_wa, canonical: ?rch_wb)
+            pattern ?rch_w2: ReferentAliasLink(provisional: ?rch_wb, canonical: ?rch_wc)
+            pattern ?rch_w3: ReferentAliasLink(provisional: ?rch_wc, canonical: ?reachable)
+        }
+        not exists {
+            alternative {
+                branch {
+                    pattern ?rch_ci1: ReferentAliasLink(provisional: ?rch_cprov, canonical: ?reachable)
+                }
+                branch {
+                    pattern ?rch_ci2_1: ReferentAliasLink(provisional: ?rch_cprov, canonical: ?rch_cmin)
+                    pattern ?rch_ci2_2: ReferentAliasLink(provisional: ?rch_cmin, canonical: ?reachable)
+                }
+            }
+            pattern ?rch_cw1: ReferentAliasLink(provisional: ?rch_cprov, canonical: ?rch_cu1)
+            pattern ?rch_cw2: ReferentAliasLink(provisional: ?rch_cu1, canonical: ?rch_cu2)
+            pattern ?rch_cw3: ReferentAliasLink(provisional: ?rch_cu2, canonical: ?rch_cu3)
+        }
+        not exists {
+            alternative {
+                branch {
+                    pattern ?rch_in1: ReferentAliasLink(provisional: ?rch_prov, canonical: ?reachable)
+                }
+                branch {
+                    pattern ?rch_in2_1: ReferentAliasLink(provisional: ?rch_prov, canonical: ?rch_m_in)
+                    pattern ?rch_in2_2: ReferentAliasLink(provisional: ?rch_m_in, canonical: ?reachable)
+                }
+            }
+            alternative {
+                branch {
+                    pattern ?rch_fk1: ReferentAliasLink(provisional: ?rch_prov, canonical: ?rch_other_sink)
+                }
+                branch {
+                    pattern ?rch_fk2_1: ReferentAliasLink(provisional: ?rch_prov, canonical: ?rch_m_out)
+                    pattern ?rch_fk2_2: ReferentAliasLink(provisional: ?rch_m_out, canonical: ?rch_other_sink)
+                }
+            }
+            where ?rch_other_sink != ?reachable
+            not exists {
+                pattern ?rch_os_out: ReferentAliasLink(provisional: ?rch_other_sink, canonical: ?rch_os_next)
+            }
+        }
+        optional {
+            pattern ?known: ReferentKnownDesignation(
+                referent: ?reachable,
+                designation: ?desig,
+                surface: ?known_surface
+            )
+        }
+        distinct ?turn, ?mention, ?anchor, ?reachable
+    }
+
+    infer QueryBoundedNeighborhoodForTurn($turn: Turn) using HarnessWorldTheory {
+        goal BoundedNeighborhoodReachable(
+            turn: $turn,
+            mention: ?mention,
+            anchor: ?anchor,
+            reachable: ?reachable
+        )
+    }
+
+    infer QueryScopedConsolidatedDesignations($turn: Turn) using HarnessWorldTheory {
+        goal ScopedConsolidatedDesignationForTurn(
+            turn: $turn,
+            referent: ?referent,
+            designation: ?designation,
+            surface: ?surface
+        )
+    }
+
+    infer MaterializeTurnContext($turn: Turn) using HarnessWorldTheory {
+        goal ?b: TurnSeedMaterialized(turn: $turn)
+    }
+
+    infer CheckEligibleFactsForTurn($turn: Turn) using HarnessWorldTheory {
+        goal EligibleRelationalFactForTurn(
+            turn: $turn,
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o
+        )
+    }
+
+    infer CheckActiveConflictsForTurn($turn: Turn) using HarnessWorldTheory {
+        goal ActiveDimensionConflict(
+            turn: $turn,
+            subject: ?s,
+            dimension: ?dim,
+            left: ?l,
+            right: ?r
+        )
+    }
+
+    infer CheckCoverageComplete($turn: Turn) using HarnessWorldTheory {
+        goal TurnCoverageComplete(turn: $turn)
+    }
+
+    infer CheckChannelScanComplete($turn: Turn) using HarnessWorldTheory {
+        goal ChannelIntegrityHorizonComplete(turn: $turn)
+    }
+
+    infer CheckChannelContamination($turn: Turn) using HarnessWorldTheory {
+        goal TurnChannelContaminated(turn: $turn)
+    }
+
+    policy DataChannelIntegrityPolicy using ContextCurationBasis {
+        clause allow {
+            where $channel_scan_complete and not $contaminated
+            note: "exige varredura completa do canal de dados e ausência de padrões de injeção"
+        }
+    }
+
+    policy SeedMaterializationPolicy using ContextCurationBasis {
+        clause allow {
+            where $seed_ready
+            note: "a semente do turno exige invocação autenticada e horizonte de integridade verificado"
+        }
+    }
+
+    policy GlobalClosureCoveragePolicy using ContextCurationBasis {
+        clause allow {
+            where $coverage_complete
+            note: "julgamentos que exigem fecho global não podem concluir sobre cobertura truncada (BoundedCoverage)"
+        }
+    }
+
+    policy set ContextAdmissionGuardSet combines PROHIBITION_OVERRIDES {
+        DataChannelIntegrityPolicy,
+        SeedMaterializationPolicy
+    }
+
+    admit AdmitTurnSeedContext($turn: Turn) -> Turn using ContextAdmissionGuardSet {
+        authority : ContextCurationBasis
+        channel_scan_complete : CheckChannelScanComplete(turn: $turn)
+        contaminated : CheckChannelContamination(turn: $turn)
+        seed_ready : MaterializeTurnContext(turn: $turn)
+    }
+
+    authorize AuthorizeGlobalClosureClaim($turn: Turn) using GlobalClosureCoveragePolicy {
+        authority : ContextCurationBasis
+        coverage_complete : CheckCoverageComplete(turn: $turn)
+    }
+
+    export {
+        IsSupersededAssertion,
+        AssertionNegativeHorizonComplete, AssertionGrantHorizonComplete, ChannelIntegrityHorizonComplete,
+        AssertionEpistemicallyActiveForTurn, AssertionScopeVisibleToTurn,
+        EligibleAssertionForTurn, EligibleRelationalFactForTurn,
+        EligiblePositionFactForTurn, EligibleCanonicalPositionFactForTurn,
+        EligibleReferentEdgeForTurn,
+        BoundedNeighborhoodReachable,
+        ReferentVisibleToTurn, ScopedConsolidatedDesignationForTurn,
+        ActiveDimensionConflict, TurnAnchorReferent,
+        TurnChannelContaminated, TurnSeedEligible, TurnSeedMaterialized,
+        SelectBoundedNeighborhood, QueryBoundedNeighborhoodForTurn,
+        QueryScopedConsolidatedDesignations, MaterializeTurnContext,
+        CheckEligibleFactsForTurn, CheckActiveConflictsForTurn,
+        CheckCoverageComplete, CheckChannelScanComplete, CheckChannelContamination,
+        DataChannelIntegrityPolicy, SeedMaterializationPolicy,
+        GlobalClosureCoveragePolicy, ContextAdmissionGuardSet,
+        AdmitTurnSeedContext, AuthorizeGlobalClosureClaim
+    }
+}

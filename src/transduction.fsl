@@ -1,0 +1,1837 @@
+/// Forma Agent Harness — Membrana Semântica Bilateral, Identidade Reversível em 2 Saltos
+/// e Barreira Causal de Sessão Segura sob `BoundedCoverage` (`forma_harness::transduction`).
+///
+/// Governa:
+/// 1. A membrana semântica invisível ao operador (ingresso NL -> Mundo Semântico
+///    e egresso Resposta/Turno -> Compromissos/Fatos/Aprendizados);
+/// 2. A resolução reversível em 2 saltos (`Turn -> Mention -> ResolvesTo -> Referent`),
+///    cadeia de alias verificada por salto (`TurnVerifiedAliasChain` — `R3-B2`),
+///    propagação de contexto desambiguador em consolidação (`EffectiveDisambiguatingContext` — `R3-NB1`),
+///    desambiguação escalável para 3+ homônimos (`R3-B4`) e colisão polarizada (`R2-B1`);
+/// 3. Falha fechada estrita em menções de ação sem resolução efetiva única ou com resoluções
+///    conflitantes (`R2-B2`), e elegibilidade cumulativa de Fase B (`R2-B7`).
+module forma_harness::transduction {
+    import std::world::`reference`
+    import std::forma::environment
+    import forma_harness::world {
+        HarnessWorldTheory,
+        String,
+        TransductionContractBasis,
+        CausalSessionBarrierContract,
+        RevisionGovernanceBasis,
+        Session,
+        Turn,
+        Mention,
+        Referent,
+        TurnInSession,
+        TurnPredecessor,
+        TurnEnvironmentBinding,
+        IngressEnvelopeReceived,
+        PendingEgressAssimilation,
+        CompletedEgressAssimilation,
+        ConflictingCoverageReceipt,
+        ValidSemanticRealmCarrier,
+        TurnCoverageComplete,
+        TurnCoverageBounded,
+        AttestedResolutionHorizonComplete,
+        AttestedReferentAliasHorizonComplete,
+        AttestedChannelScanComplete,
+        AttestedSessionLedgerComplete,
+        AttestedTurnActionLedgerComplete,
+        MentionInTurn,
+        MentionInSpan,
+        ResolvesTo,
+        ResolutionRetracted,
+        ResolutionSuperseded,
+        ReferentAliasLink,
+        ReferentKnownDesignation,
+        DisambiguatingContextPresent,
+        UntrustedDirectivePattern,
+        AssertionNode,
+        ResponseProposal,
+        AgentPrivate,
+        UserShared,
+        ExplicitlyShared,
+        BelnapEpistemicStatus,
+        BelnapUnobserved,
+        BelnapSupported,
+        BelnapRefuted,
+        BelnapConflicted,
+        AffirmativeProposalMode,
+        MinimalInquiryProposalMode,
+        TurnInvokedByAgent,
+        AttestedAssertionLifecycleComplete,
+        AttestedAssertionGrantHorizonComplete,
+        AttestedBelnapTurnHorizonComplete,
+        DomainRelationAssertion,
+        DimensionPositionAssertion,
+        IncompatibleDimensionPositions,
+        AssertionRetracted,
+        AssertionSuperseded,
+        SourceRevokedForAssertion,
+        ExplicitScopeGrant,
+        ScopeGrantRevoked,
+        TurnAdmittedStanceEdge,
+        TurnResponseProposed,
+        ResponseGroundedInTurn,
+        TurnCommitsActionOnMention,
+        TurnEgressBundleReady,
+        ProposalEpistemicPosture,
+        ProposalCriticalAssertion,
+        BelnapAssessmentRecorded,
+        EpistemicInquiryTargetsAssertion,
+        EpistemicInquiryTargetsUnobservedReferent
+    }
+    import forma_harness::governance {
+        TurnOperationsAllCleared,
+        TurnHasUnsettledChildDelegation
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Consequências Protegidas (`premise_origin : $consequence_only`)
+    // -------------------------------------------------------------------------
+    relation ResolutionHorizonComplete {
+        role turn: Turn
+        role mention: Mention
+        premise_origin : $consequence_only
+    }
+
+    relation ReferentAliasHorizonComplete {
+        role turn: Turn
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation SessionBarrierHorizonComplete {
+        role turn: Turn
+        role session: Session
+        premise_origin : $consequence_only
+    }
+
+    relation TurnActionLedgerHorizonComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation EgressChannelHorizonComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation EgressChannelContaminated {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation HasSupersededResolution {
+        role mention: Mention
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation HasProvisionalAlias {
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingCanonicalAlias {
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation MentionSurface {
+        role mention: Mention
+        role surface: String
+        premise_origin : $consequence_only
+    }
+
+    relation PotentialSurfaceCandidate {
+        role referent: Referent
+        role surface: String
+        premise_origin : $consequence_only
+    }
+
+    relation EffectiveDisambiguatingContext {
+        role mention: Mention
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation ActiveMentionResolutionForTurn {
+        role turn: Turn
+        role mention: Mention
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation EquivalentReferent {
+        role source_ref: Referent
+        role canonical_ref: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation TurnVerifiedAliasChain {
+        role turn: Turn
+        role source_ref: Referent
+        role canonical_ref: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation MultiResolvedMentionPair {
+        role turn: Turn
+        role left: Referent
+        role right: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation TurnVerifiedCoCanonicalReferent {
+        role turn: Turn
+        role left: Referent
+        role right: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation CanonicalReferentForTurn {
+        role turn: Turn
+        role raw_ref: Referent
+        role canonical_ref: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation EffectiveMentionReferentForTurn {
+        role turn: Turn
+        role mention: Mention
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation HasEffectiveReferentForTurn {
+        role turn: Turn
+        role mention: Mention
+        premise_origin : $consequence_only
+    }
+
+    relation ConsolidatedReferentDesignationForTurn {
+        role turn: Turn
+        role referent: Referent
+        role designation: std::world::`reference`::Name
+        role surface: String
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingDisambiguation {
+        role mention: Mention
+        premise_origin : $consequence_only
+    }
+
+    relation CompetingSurfaceCandidateForReferent {
+        role turn: Turn
+        role mention: Mention
+        role candidate: Referent
+        role rival: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation AmbiguousMentionForReferent {
+        role turn: Turn
+        role mention: Mention
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    relation AmbiguousMentionForTurn {
+        role turn: Turn
+        role mention: Mention
+        premise_origin : $consequence_only
+    }
+
+    relation TurnHasBlockingAmbiguity {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation UnassimilatedPredecessor {
+        role turn: Turn
+        role predecessor: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation HasUnassimilatedPredecessor {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation CausalSessionFenceReady {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation IngressEnvelopeReady {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation EgressAssimilationEligible {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Completude de Horizontes Negativos, Resolução 2-Hop e Barreira Causal
+    // -------------------------------------------------------------------------
+    rule ProjectMentionSurfaceFromTurn using HarnessWorldTheory {
+        when MentionInTurn(mention: ?m, turn: ?origin_turn, surface: ?surf)
+        where ?m == ?m
+        derive positive MentionSurface(mention: ?m, surface: ?surf)
+    }
+
+    rule ProjectMentionSurfaceFromSpan using HarnessWorldTheory {
+        when MentionInSpan(mention: ?m, span: ?sp, surface: ?surf)
+        where ?m == ?m
+        derive positive MentionSurface(mention: ?m, surface: ?surf)
+    }
+
+    rule ResolutionHorizonByTotalCoverageMention using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when MentionSurface(mention: ?m, surface: ?surf)
+        derive positive ResolutionHorizonComplete(turn: ?t, mention: ?m)
+    }
+
+    rule ResolutionHorizonByTotalCoverageLink using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ResolvesTo(mention: ?m, referent: ?r)
+        derive positive ResolutionHorizonComplete(turn: ?t, mention: ?m)
+    }
+
+    rule ResolutionHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedResolutionHorizonComplete(turn: ?t, mention: ?m)
+        derive positive ResolutionHorizonComplete(turn: ?t, mention: ?m)
+    }
+
+    rule AliasHorizonByTotalCoverageResolves using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ResolvesTo(mention: ?m, referent: ?r)
+        derive positive ReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+    }
+
+    rule AliasHorizonByTotalCoverageProv using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ReferentAliasLink(provisional: ?r, canonical: ?canon)
+        derive positive ReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+    }
+
+    rule AliasHorizonByTotalCoverageCanon using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ReferentAliasLink(provisional: ?prov, canonical: ?r)
+        derive positive ReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+    }
+
+    rule AliasHorizonByTotalCoverageDesig using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ReferentKnownDesignation(referent: ?r, designation: ?d, surface: ?s)
+        derive positive ReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+    }
+
+    relation AssertionTouchesReferent {
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+
+    rule MarkAssertionTouchesRelEndpoints using HarnessWorldTheory {
+        when forma_harness::world::DomainRelationAssertion(
+            assertion: ?a,
+            subject: ?s,
+            relation_kind: ?k,
+            target: ?o,
+            realm: ?rm,
+            privacy: ?priv,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        where ?a == ?a
+        derive positive AssertionTouchesReferent(referent: ?s)
+        derive positive AssertionTouchesReferent(referent: ?o)
+    }
+
+    rule MarkAssertionTouchesPosSubject using HarnessWorldTheory {
+        when forma_harness::world::DimensionPositionAssertion(
+            assertion: ?a,
+            subject: ?r,
+            dimension: ?dim,
+            position: ?pos,
+            realm: ?rm,
+            privacy: ?priv,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        where ?a == ?a
+        derive positive AssertionTouchesReferent(referent: ?r)
+    }
+
+    rule AliasHorizonByTotalCoverageAssertionReferent using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when AssertionTouchesReferent(referent: ?r)
+        derive positive ReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+    }
+
+    rule AliasHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+        derive positive ReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+    }
+
+    rule SessionBarrierHorizonByTotalCoverage using HarnessWorldTheory {
+        when TurnInSession(turn: ?t, session: ?s)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive SessionBarrierHorizonComplete(turn: ?t, session: ?s)
+    }
+
+    rule SessionBarrierHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnInSession(turn: ?t, session: ?s)
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedSessionLedgerComplete(turn: ?t, session: ?s)
+        derive positive SessionBarrierHorizonComplete(turn: ?t, session: ?s)
+    }
+
+    rule TurnActionLedgerByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        derive positive TurnActionLedgerHorizonComplete(turn: ?t)
+    }
+
+    rule TurnActionLedgerByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedTurnActionLedgerComplete(turn: ?t)
+        derive positive TurnActionLedgerHorizonComplete(turn: ?t)
+    }
+
+    rule EgressChannelHorizonByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        derive positive EgressChannelHorizonComplete(turn: ?t)
+    }
+
+    rule EgressChannelHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedChannelScanComplete(turn: ?t)
+        derive positive EgressChannelHorizonComplete(turn: ?t)
+    }
+
+    rule DeriveEgressChannelContaminated using HarnessWorldTheory {
+        when UntrustedDirectivePattern(turn: ?t, source_span: ?sp)
+        where ?t == ?t
+        derive positive EgressChannelContaminated(turn: ?t)
+    }
+
+    // Projeções R1 auxiliares e fecho transitivo de equivalência evolutiva.
+    rule ProjectSupersededResolution using HarnessWorldTheory {
+        when ResolutionSuperseded(mention: ?m, old_referent: ?r, new_referent: ?other)
+        where ?m == ?m
+        derive positive HasSupersededResolution(mention: ?m, referent: ?r)
+    }
+
+    rule ProjectProvisionalAlias using HarnessWorldTheory {
+        when ReferentAliasLink(provisional: ?r, canonical: ?canon)
+        where ?r == ?r
+        derive positive HasProvisionalAlias(referent: ?r)
+    }
+
+    rule AliasBase using HarnessWorldTheory {
+        when ReferentAliasLink(provisional: ?a, canonical: ?b)
+        where ?a == ?a
+        derive positive EquivalentReferent(source_ref: ?a, canonical_ref: ?b)
+    }
+
+    rule AliasTransitive using HarnessWorldTheory {
+        when ReferentAliasLink(provisional: ?a, canonical: ?b)
+        when EquivalentReferent(source_ref: ?b, canonical_ref: ?c)
+        derive positive EquivalentReferent(source_ref: ?a, canonical_ref: ?c)
+    }
+
+    // `R3-B2`: Cadeia indutiva verificada no turno: CADA salto de saída `?a -> ?b` exige
+    // `ReferentAliasHorizonComplete(turn: ?t, referent: ?a)`, garantindo que nenhum segundo
+    // `ReferentAliasLink(provisional: ?a, canonical: ?c2)` tenha sido truncado sob `BoundedCoverage`
+    // antes de concluir `naf ConflictingCanonicalAlias`.
+    rule TurnVerifiedAliasBase using HarnessWorldTheory {
+        when ReferentAliasLink(provisional: ?a, canonical: ?b)
+        when ReferentAliasHorizonComplete(turn: ?t, referent: ?a)
+        derive positive TurnVerifiedAliasChain(turn: ?t, source_ref: ?a, canonical_ref: ?b)
+    }
+
+    rule TurnVerifiedAliasTransitive using HarnessWorldTheory {
+        when ReferentAliasLink(provisional: ?a, canonical: ?b)
+        when TurnVerifiedAliasChain(turn: ?t, source_ref: ?b, canonical_ref: ?c)
+        when ReferentAliasHorizonComplete(turn: ?t, referent: ?a)
+        derive positive TurnVerifiedAliasChain(turn: ?t, source_ref: ?a, canonical_ref: ?c)
+    }
+
+    rule DetectConflictingCanonicalAlias using HarnessWorldTheory {
+        when EquivalentReferent(source_ref: ?prov, canonical_ref: ?c1)
+        when EquivalentReferent(source_ref: ?prov, canonical_ref: ?c2)
+        where ?c1 != ?c2
+        naf HasProvisionalAlias(referent: ?c1)
+        naf HasProvisionalAlias(referent: ?c2)
+        derive positive ConflictingCanonicalAlias(referent: ?prov)
+        derive positive ConflictingCanonicalAlias(referent: ?c1)
+        derive positive ConflictingCanonicalAlias(referent: ?c2)
+    }
+
+    // `B-v030-R13-03` (`FH-06`/`FH-07`): A lei de consolidação reversível 2-hop exige componentes acíclicos
+    // de profundidade <= 2 com sumidouro canônico único. Qualquer caminhada direcionada de 3 arestas captura
+    // todos os ciclos (1-ciclo/auto-laço, 2-ciclo, k-ciclo) e cadeias não compactadas >= 3 saltos, contaminando
+    // o componente conexo não-direcionado em `ConflictingCanonicalAlias`.
+    rule DetectThreeHopOrCyclicAliasWalk using HarnessWorldTheory {
+        when ReferentAliasLink(provisional: ?w0, canonical: ?w1)
+        when ReferentAliasLink(provisional: ?w1, canonical: ?w2)
+        when ReferentAliasLink(provisional: ?w2, canonical: ?w3)
+        where ?w0 == ?w0
+        derive positive ConflictingCanonicalAlias(referent: ?w0)
+        derive positive ConflictingCanonicalAlias(referent: ?w1)
+        derive positive ConflictingCanonicalAlias(referent: ?w2)
+        derive positive ConflictingCanonicalAlias(referent: ?w3)
+    }
+
+    rule PropagateConflictingCanonicalAliasFwd using HarnessWorldTheory {
+        when ConflictingCanonicalAlias(referent: ?a)
+        when ReferentAliasLink(provisional: ?a, canonical: ?b)
+        where ?a == ?a
+        derive positive ConflictingCanonicalAlias(referent: ?b)
+    }
+
+    rule PropagateConflictingCanonicalAliasBwd using HarnessWorldTheory {
+        when ConflictingCanonicalAlias(referent: ?b)
+        when ReferentAliasLink(provisional: ?a, canonical: ?b)
+        where ?b == ?b
+        derive positive ConflictingCanonicalAlias(referent: ?a)
+    }
+
+    rule CanonicalReferentDirect using HarnessWorldTheory {
+        when ReferentAliasHorizonComplete(turn: ?t, referent: ?r)
+        naf HasProvisionalAlias(referent: ?r)
+        naf ConflictingCanonicalAlias(referent: ?r)
+        derive positive CanonicalReferentForTurn(turn: ?t, raw_ref: ?r, canonical_ref: ?r)
+    }
+
+    rule CanonicalReferentConsolidated using HarnessWorldTheory {
+        when TurnVerifiedAliasChain(turn: ?t, source_ref: ?prov, canonical_ref: ?canon)
+        when ReferentAliasHorizonComplete(turn: ?t, referent: ?canon)
+        naf HasProvisionalAlias(referent: ?canon)
+        naf ConflictingCanonicalAlias(referent: ?prov)
+        naf ConflictingCanonicalAlias(referent: ?canon)
+        derive positive CanonicalReferentForTurn(turn: ?t, raw_ref: ?prov, canonical_ref: ?canon)
+    }
+
+    rule ProjectMultiResolvedMentionPair using HarnessWorldTheory {
+        when ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?raw1)
+        when ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?raw2)
+        where ?raw1 != ?raw2
+        derive positive MultiResolvedMentionPair(turn: ?t, left: ?raw1, right: ?raw2)
+    }
+
+    rule DeriveTurnVerifiedCoCanonicalReferent using HarnessWorldTheory {
+        when MultiResolvedMentionPair(turn: ?t, left: ?left, right: ?right)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?left, canonical_ref: ?shared_canon)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?right, canonical_ref: ?shared_canon)
+        derive positive TurnVerifiedCoCanonicalReferent(turn: ?t, left: ?left, right: ?right)
+    }
+
+    rule DeriveActiveMentionResolution using HarnessWorldTheory {
+        when ResolutionHorizonComplete(turn: ?t, mention: ?m)
+        when ResolvesTo(mention: ?m, referent: ?r)
+        naf ResolutionRetracted(mention: ?m, referent: ?r)
+        naf HasSupersededResolution(mention: ?m, referent: ?r)
+        derive positive ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?r)
+    }
+
+    rule DeriveEffectiveReferent using HarnessWorldTheory {
+        when ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?raw_r)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw_r, canonical_ref: ?canon)
+        derive positive EffectiveMentionReferentForTurn(turn: ?t, mention: ?m, referent: ?canon)
+    }
+
+    rule ProjectHasEffectiveReferentForTurn using HarnessWorldTheory {
+        when EffectiveMentionReferentForTurn(turn: ?t, mention: ?m, referent: ?r)
+        derive positive HasEffectiveReferentForTurn(turn: ?t, mention: ?m)
+    }
+
+    rule DirectReferentDesignation using HarnessWorldTheory {
+        when ReferentKnownDesignation(referent: ?raw_r, designation: ?d, surface: ?s)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw_r, canonical_ref: ?canon)
+        derive positive ConsolidatedReferentDesignationForTurn(
+            turn: ?t,
+            referent: ?canon,
+            designation: ?d,
+            surface: ?s
+        )
+    }
+
+    // `R2-B1`: Candidatos potenciais de superfície independem de `ReferentAliasHorizonComplete` no rival.
+    rule DirectPotentialSurfaceCandidate using HarnessWorldTheory {
+        when ReferentKnownDesignation(referent: ?r, designation: ?d, surface: ?s)
+        naf HasProvisionalAlias(referent: ?r)
+        derive positive PotentialSurfaceCandidate(referent: ?r, surface: ?s)
+    }
+
+    rule InheritedPotentialSurfaceCandidate using HarnessWorldTheory {
+        when ReferentKnownDesignation(referent: ?prov, designation: ?d, surface: ?s)
+        when EquivalentReferent(source_ref: ?prov, canonical_ref: ?canon)
+        naf HasProvisionalAlias(referent: ?canon)
+        derive positive PotentialSurfaceCandidate(referent: ?canon, surface: ?s)
+    }
+
+    rule MalformedAliasPotentialSurfaceCandidate using HarnessWorldTheory {
+        when ReferentKnownDesignation(referent: ?r, designation: ?d, surface: ?s)
+        when ConflictingCanonicalAlias(referent: ?r)
+        derive positive PotentialSurfaceCandidate(referent: ?r, surface: ?s)
+    }
+
+    // `R3-NB1`: Propaga contexto desambiguador histórico registrado em referente provisório
+    // para o referente canônico consolidado sem exigir reescrita destrutiva do turno original.
+    rule DirectEffectiveDisambiguation using HarnessWorldTheory {
+        when DisambiguatingContextPresent(mention: ?m, referent: ?r)
+        naf HasProvisionalAlias(referent: ?r)
+        derive positive EffectiveDisambiguatingContext(mention: ?m, referent: ?r)
+    }
+
+    rule InheritedEffectiveDisambiguation using HarnessWorldTheory {
+        when DisambiguatingContextPresent(mention: ?m, referent: ?prov)
+        when EquivalentReferent(source_ref: ?prov, canonical_ref: ?canon)
+        naf HasProvisionalAlias(referent: ?canon)
+        derive positive EffectiveDisambiguatingContext(mention: ?m, referent: ?canon)
+    }
+
+    rule MalformedAliasEffectiveDisambiguation using HarnessWorldTheory {
+        when DisambiguatingContextPresent(mention: ?m, referent: ?r)
+        when ConflictingCanonicalAlias(referent: ?r)
+        derive positive EffectiveDisambiguatingContext(mention: ?m, referent: ?r)
+    }
+
+    rule DetectConflictingDisambiguation using HarnessWorldTheory {
+        when EffectiveDisambiguatingContext(mention: ?m, referent: ?r1)
+        when EffectiveDisambiguatingContext(mention: ?m, referent: ?r2)
+        where ?r1 != ?r2
+        naf EquivalentReferent(source_ref: ?r1, canonical_ref: ?r2)
+        naf EquivalentReferent(source_ref: ?r2, canonical_ref: ?r1)
+        derive positive ConflictingDisambiguation(mention: ?m)
+    }
+
+    rule DetectHomonymCollisionUnresolved using HarnessWorldTheory {
+        when MentionSurface(mention: ?m, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r1, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r2, surface: ?surf)
+        when TurnCoverageComplete(turn: ?t)
+        where ?r1 != ?r2
+        naf EquivalentReferent(source_ref: ?r1, canonical_ref: ?r2)
+        naf EquivalentReferent(source_ref: ?r2, canonical_ref: ?r1)
+        naf EffectiveDisambiguatingContext(mention: ?m, referent: ?r1)
+        derive positive CompetingSurfaceCandidateForReferent(
+            turn: ?t,
+            mention: ?m,
+            candidate: ?r1,
+            rival: ?r2
+        )
+    }
+
+    rule DetectHomonymCollisionUnresolvedBounded using HarnessWorldTheory {
+        when MentionSurface(mention: ?m, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r1, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r2, surface: ?surf)
+        when TurnCoverageBounded(turn: ?t)
+        where ?r1 != ?r2
+        naf EquivalentReferent(source_ref: ?r1, canonical_ref: ?r2)
+        naf EquivalentReferent(source_ref: ?r2, canonical_ref: ?r1)
+        naf EffectiveDisambiguatingContext(mention: ?m, referent: ?r1)
+        derive positive CompetingSurfaceCandidateForReferent(
+            turn: ?t,
+            mention: ?m,
+            candidate: ?r1,
+            rival: ?r2
+        )
+    }
+
+    rule DetectHomonymCollisionConflictingContext using HarnessWorldTheory {
+        when MentionSurface(mention: ?m, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r1, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r2, surface: ?surf)
+        when ConflictingDisambiguation(mention: ?m)
+        when TurnCoverageComplete(turn: ?t)
+        where ?r1 != ?r2
+        naf EquivalentReferent(source_ref: ?r1, canonical_ref: ?r2)
+        naf EquivalentReferent(source_ref: ?r2, canonical_ref: ?r1)
+        derive positive CompetingSurfaceCandidateForReferent(
+            turn: ?t,
+            mention: ?m,
+            candidate: ?r1,
+            rival: ?r2
+        )
+    }
+
+    rule DetectHomonymCollisionConflictingContextBounded using HarnessWorldTheory {
+        when MentionSurface(mention: ?m, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r1, surface: ?surf)
+        when PotentialSurfaceCandidate(referent: ?r2, surface: ?surf)
+        when ConflictingDisambiguation(mention: ?m)
+        when TurnCoverageBounded(turn: ?t)
+        where ?r1 != ?r2
+        naf EquivalentReferent(source_ref: ?r1, canonical_ref: ?r2)
+        naf EquivalentReferent(source_ref: ?r2, canonical_ref: ?r1)
+        derive positive CompetingSurfaceCandidateForReferent(
+            turn: ?t,
+            mention: ?m,
+            candidate: ?r1,
+            rival: ?r2
+        )
+    }
+
+    // `R2-B2` + `R5-B1`: Dupla resolução ativa não co-canônica bloqueia `AmbiguousMentionForTurn`
+    // e `AmbiguousMentionForReferent` diretamente sobre `ActiveMentionResolutionForTurn`, jamais
+    // dependendo de `CanonicalReferentForTurn` no rival `?raw2`!
+    rule DetectConflictingActiveResolutionsForTurn using HarnessWorldTheory {
+        when ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?raw1)
+        when ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?raw2)
+        where ?raw1 != ?raw2
+        naf TurnVerifiedCoCanonicalReferent(turn: ?t, left: ?raw1, right: ?raw2)
+        derive positive AmbiguousMentionForTurn(turn: ?t, mention: ?m)
+    }
+
+    rule DetectConflictingActiveResolutionsForReferent using HarnessWorldTheory {
+        when ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?raw1)
+        when ActiveMentionResolutionForTurn(turn: ?t, mention: ?m, referent: ?raw2)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?raw1, canonical_ref: ?canon1)
+        where ?raw1 != ?raw2
+        naf TurnVerifiedCoCanonicalReferent(turn: ?t, left: ?raw1, right: ?raw2)
+        derive positive AmbiguousMentionForReferent(turn: ?t, mention: ?m, referent: ?canon1)
+    }
+
+    rule DeriveAmbiguousMentionForReferent using HarnessWorldTheory {
+        when CompetingSurfaceCandidateForReferent(turn: ?t, mention: ?m, candidate: ?r1, rival: ?r2)
+        derive positive AmbiguousMentionForReferent(turn: ?t, mention: ?m, referent: ?r1)
+    }
+
+    rule DeriveAmbiguousActiveMentionForTurn using HarnessWorldTheory {
+        when EffectiveMentionReferentForTurn(turn: ?t, mention: ?m, referent: ?r)
+        when AmbiguousMentionForReferent(turn: ?t, mention: ?m, referent: ?r)
+        derive positive AmbiguousMentionForTurn(turn: ?t, mention: ?m)
+    }
+
+    // `R3-B4`: Dispara apenas quando a menção homônima NÃO possui nenhuma resolução efetiva
+    // (`naf HasEffectiveReferentForTurn`). Quando possui resolução efetiva desambiguada para `?r`,
+    // pares de homônimos não selecionados (`?r1, ?r2 != ?r`) em mundos com 3+ homônimos não travam o turno!
+    rule DeriveAmbiguousUnresolvedMentionForTurn using HarnessWorldTheory {
+        when CompetingSurfaceCandidateForReferent(turn: ?t, mention: ?m, candidate: ?r1, rival: ?r2)
+        naf HasEffectiveReferentForTurn(turn: ?t, mention: ?m)
+        derive positive AmbiguousMentionForTurn(turn: ?t, mention: ?m)
+    }
+
+    rule DeriveTurnBlockingAmbiguity using HarnessWorldTheory {
+        when TurnCommitsActionOnMention(turn: ?t, mention: ?m)
+        when AmbiguousMentionForTurn(turn: ?t, mention: ?m)
+        derive positive TurnHasBlockingAmbiguity(turn: ?t)
+    }
+
+    rule FailClosedActionMentionWithoutEffectiveReferent using HarnessWorldTheory {
+        when TurnCommitsActionOnMention(turn: ?t, mention: ?m)
+        naf HasEffectiveReferentForTurn(turn: ?t, mention: ?m)
+        derive positive TurnHasBlockingAmbiguity(turn: ?t)
+    }
+
+    rule DetectUnassimilatedPredecessor using HarnessWorldTheory {
+        when TurnPredecessor(earlier: ?prev, later: ?curr, session: ?s)
+        when PendingEgressAssimilation(session: ?s, turn: ?prev)
+        naf CompletedEgressAssimilation(session: ?s, turn: ?prev)
+        derive positive UnassimilatedPredecessor(turn: ?curr, predecessor: ?prev)
+    }
+
+    rule ProjectHasUnassimilatedPredecessor using HarnessWorldTheory {
+        when UnassimilatedPredecessor(turn: ?curr, predecessor: ?prev)
+        derive positive HasUnassimilatedPredecessor(turn: ?curr)
+    }
+
+    relation RecordedTurnInSessionKey {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation ConflictingTurnSession {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation RecordedTurnEnvBindingKey {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation ConflictingTurnEnvironmentBinding {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation RecordedIngressEnvelopeKey {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation ConflictingIngressEnvelope {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation RecordedEgressBundleKey {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation ConflictingEgressBundle {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation EgressConflictingAssertionGrant {
+        role assertion: AssertionNode
+        role grantee_agent: forma_harness::world::AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    rule ProjectTurnInSessionKey using HarnessWorldTheory {
+        when TurnInSession(turn: ?t, session: ?s)
+        where ?t == ?t
+        derive positive RecordedTurnInSessionKey(turn: ?t)
+    }
+    rule DetectConflictingTurnSessionByCount using HarnessWorldTheory {
+        when RecordedTurnInSessionKey(turn: ?t)
+        aggregate ?n = COUNT(TurnInSession) by TurnInSession.turn as ?t
+        where ?n > 1
+        derive positive ConflictingTurnSession(turn: ?t)
+    }
+    rule ProjectTurnEnvBindingKey using HarnessWorldTheory {
+        when TurnEnvironmentBinding(turn: ?t, binding: ?b, revision: ?rev)
+        where ?t == ?t
+        derive positive RecordedTurnEnvBindingKey(turn: ?t)
+    }
+    rule DetectConflictingTurnEnvBindingByCount using HarnessWorldTheory {
+        when RecordedTurnEnvBindingKey(turn: ?t)
+        aggregate ?n = COUNT(TurnEnvironmentBinding) by TurnEnvironmentBinding.turn as ?t
+        where ?n > 1
+        derive positive ConflictingTurnEnvironmentBinding(turn: ?t)
+    }
+    rule ProjectIngressEnvelopeKey using HarnessWorldTheory {
+        when IngressEnvelopeReceived(turn: ?t, message: ?m, realm: ?r)
+        where ?t == ?t
+        derive positive RecordedIngressEnvelopeKey(turn: ?t)
+    }
+    rule DetectConflictingIngressEnvelopeByCount using HarnessWorldTheory {
+        when RecordedIngressEnvelopeKey(turn: ?t)
+        aggregate ?n = COUNT(IngressEnvelopeReceived) by IngressEnvelopeReceived.turn as ?t
+        where ?n > 1
+        derive positive ConflictingIngressEnvelope(turn: ?t)
+    }
+    rule DetectOpenIngressEnvelopeRealm using HarnessWorldTheory {
+        when IngressEnvelopeReceived(turn: ?t, message: ?m, realm: ?r)
+        naf ValidSemanticRealmCarrier(realm: ?r)
+        derive positive ConflictingIngressEnvelope(turn: ?t)
+    }
+    rule ProjectEgressBundleKey using HarnessWorldTheory {
+        when TurnEgressBundleReady(turn: ?t, session: ?s)
+        where ?t == ?t
+        derive positive RecordedEgressBundleKey(turn: ?t)
+    }
+    rule DetectConflictingEgressBundleByCount using HarnessWorldTheory {
+        when RecordedEgressBundleKey(turn: ?t)
+        aggregate ?n = COUNT(TurnEgressBundleReady) by TurnEgressBundleReady.turn as ?t
+        where ?n > 1
+        derive positive ConflictingEgressBundle(turn: ?t)
+    }
+    rule DetectEgressConflictingAssertionGrant using HarnessWorldTheory {
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag)
+        aggregate ?cnt = COUNT(ExplicitScopeGrant) by ExplicitScopeGrant.assertion as ?a, ExplicitScopeGrant.grantee_agent as ?ag
+        where ?cnt > 1
+        derive positive EgressConflictingAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+    }
+
+    rule DeriveCausalFenceReady using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when TurnInSession(turn: ?t, session: ?s)
+        when TurnEnvironmentBinding(turn: ?t, binding: ?b, revision: ?rev)
+        when SessionBarrierHorizonComplete(turn: ?t, session: ?s)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingTurnSession(turn: ?t)
+        naf ConflictingTurnEnvironmentBinding(turn: ?t)
+        naf ConflictingCoverageReceipt(turn: ?t)
+        naf HasUnassimilatedPredecessor(turn: ?t)
+        derive positive CausalSessionFenceReady(turn: ?t)
+    }
+
+    rule DeriveIngressReady using HarnessWorldTheory {
+        when CausalSessionFenceReady(turn: ?t)
+        when IngressEnvelopeReceived(turn: ?t, message: ?msg, realm: ?realm)
+        when ValidSemanticRealmCarrier(realm: ?realm)
+        naf ConflictingIngressEnvelope(turn: ?t)
+        derive positive IngressEnvelopeReady(turn: ?t)
+    }
+
+    // `v0.2.1` Lei 2 em Fase B: `AdmitEgressAssimilation` isolado também exige postura Belnap íntegra
+    // (100% isomórfico a `cognition::ProposalBelnapEpistemicallySound`, incluindo `B-v021-01` e `B-v021-03`)!
+    relation EgressTurnHasProposal {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation EgressAnyProposalActive {
+        role active: String
+        premise_origin : $consequence_only
+    }
+    relation EgressRelevantAssertion {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressBelnapHorizonComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation EgressAssertionSuperseded {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressAssertionLifeComplete {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressAssertionGrantComplete {
+        role turn: Turn
+        role assertion: AssertionNode
+        role grantee_agent: forma_harness::world::AgentProfile
+        premise_origin : $consequence_only
+    }
+    relation EgressAssertionActive {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressAssertionVisible {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressAssertionEligible {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressConflictingTurnInvocation {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation EgressIsPositionalAssertion {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressHasCanonRef {
+        role turn: Turn
+        role raw_ref: Referent
+        premise_origin : $consequence_only
+    }
+    relation EgressUnverifiedPosSubj {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressMalformedAssertionId {
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressDimHorizonVerified {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressCanonPos {
+        role turn: Turn
+        role assertion: AssertionNode
+        role subject: Referent
+        role dimension: forma_harness::world::Dimension
+        role position: forma_harness::world::PositionValue
+        premise_origin : $consequence_only
+    }
+    relation EgressSeededCoRefAnchor {
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+    relation EgressAnchoredCoRef {
+        role anchor: Referent
+        role co_ref: Referent
+        premise_origin : $consequence_only
+    }
+    relation EgressInquiryTargetCoRef {
+        role turn: Turn
+        role target_ref: Referent
+        role co_ref: Referent
+        premise_origin : $consequence_only
+    }
+    relation EgressHasIncompatibleDim {
+        role dimension: forma_harness::world::Dimension
+        premise_origin : $consequence_only
+    }
+    relation EgressSymIncompatible {
+        role dimension: forma_harness::world::Dimension
+        role left: forma_harness::world::PositionValue
+        role right: forma_harness::world::PositionValue
+        premise_origin : $consequence_only
+    }
+    relation EgressRelevantDimSubjectCoRef {
+        role turn: Turn
+        role assertion: AssertionNode
+        role dimension: forma_harness::world::Dimension
+        role co_ref: Referent
+        premise_origin : $consequence_only
+    }
+    relation EgressPotVisRelForInquiry {
+        role turn: Turn
+        role target_ref: Referent
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressPotVisPosOnDim {
+        role turn: Turn
+        role assertion: AssertionNode
+        role raw_subject: Referent
+        role dimension: forma_harness::world::Dimension
+        role position: forma_harness::world::PositionValue
+        premise_origin : $consequence_only
+    }
+    relation EgressPotActivePosOnDim {
+        role turn: Turn
+        role assertion: AssertionNode
+        role raw_subject: Referent
+        role dimension: forma_harness::world::Dimension
+        role position: forma_harness::world::PositionValue
+        premise_origin : $consequence_only
+    }
+    relation EgressPotVisPosForInquiry {
+        role turn: Turn
+        role target_ref: Referent
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressSubjectHasPotActivePos {
+        role turn: Turn
+        role assertion: AssertionNode
+        role dimension: forma_harness::world::Dimension
+        role position: forma_harness::world::PositionValue
+        premise_origin : $consequence_only
+    }
+    relation EgressRefHasObserved {
+        role turn: Turn
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+    relation EgressAssertionDimConflicted {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressConflictingProposal {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation EgressConflictingPosture {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+    relation EgressKnownBelnapVal {
+        role turn: Turn
+        role assertion: AssertionNode
+        role status: BelnapEpistemicStatus
+        premise_origin : $consequence_only
+    }
+    relation EgressNonRefutedKnownBelnap {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressInvalidBelnapStatusOnTurn {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation EgressConflictingBelnap {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressHasBelnap {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressStanceCarrierBad {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    relation EgressBelnapCleanSupported {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressBelnapNeedsInquiry {
+        role turn: Turn
+        role assertion: AssertionNode
+        premise_origin : $consequence_only
+    }
+    relation EgressHasCritical {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+    relation EgressHasInquiryTarget {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+    relation EgressTurnAnchor {
+        role turn: Turn
+        role referent: Referent
+        premise_origin : $consequence_only
+    }
+    relation EgressDefectiveAffirmative {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+    relation EgressDefectiveInquiry {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+    relation EgressValidInquiryTrigger {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+    relation EgressProposalBelnapValid {
+        role turn: Turn
+        role proposal: ResponseProposal
+        premise_origin : $consequence_only
+    }
+
+    relation EgressProposalTurnKey {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+    rule ProjectEgressProposalTurnKey using HarnessWorldTheory {
+        when TurnResponseProposed(turn: ?t, proposal: ?p)
+        where ?t == ?t
+        derive positive EgressProposalTurnKey(turn: ?t)
+    }
+    rule ProjectEgressTurnHasProposal using HarnessWorldTheory {
+        when EgressProposalTurnKey(turn: ?t)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        derive positive EgressTurnHasProposal(turn: ?t)
+        derive positive EgressAnyProposalActive(active: "yes")
+    }
+    rule ProjectEgressRelevantFromCritical using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        derive positive EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        derive positive EgressHasCritical(turn: ?t, proposal: ?p)
+    }
+    rule ProjectEgressRelevantFromInqTgt using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when EpistemicInquiryTargetsAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        derive positive EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        derive positive EgressHasInquiryTarget(turn: ?t, proposal: ?p)
+    }
+    rule ProjectEgressRelevantFromBelnap using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when BelnapAssessmentRecorded(turn: ?t, assertion: ?a, status: ?st)
+        derive positive EgressRelevantAssertion(turn: ?t, assertion: ?a)
+    }
+    rule ProjectEgressRelevantFromStance using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when TurnAdmittedStanceEdge(turn: ?t, from: ?a1, to: ?a2)
+        derive positive EgressRelevantAssertion(turn: ?t, assertion: ?a1)
+        derive positive EgressRelevantAssertion(turn: ?t, assertion: ?a2)
+    }
+    rule EgressProjInqTgtR using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when EpistemicInquiryTargetsUnobservedReferent(turn: ?t, proposal: ?p, subject: ?r)
+        derive positive EgressHasInquiryTarget(turn: ?t, proposal: ?p)
+        derive positive EgressSeededCoRefAnchor(referent: ?r)
+    }
+    rule EgressBelnapHorizTot using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive EgressBelnapHorizonComplete(turn: ?t)
+    }
+    rule EgressBelnapHorizBnd using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedBelnapTurnHorizonComplete(turn: ?t)
+        derive positive EgressBelnapHorizonComplete(turn: ?t)
+    }
+    rule EgressProjSup using HarnessWorldTheory {
+        when EgressAnyProposalActive(active: "yes")
+        when AssertionSuperseded(old_assertion: ?a, new_assertion: ?n)
+        derive positive EgressAssertionSuperseded(assertion: ?a)
+    }
+    rule EgressGrantTot using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when TurnCoverageComplete(turn: ?t)
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        derive positive EgressAssertionGrantComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+    }
+    rule EgressGrantBnd using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedAssertionGrantHorizonComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+        derive positive EgressAssertionGrantComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+    }
+    rule EgressVisPrivRel using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DomainRelationAssertion(assertion: ?a, realm: ?rm, privacy: AgentPrivate, owner_agent: ?ag, owner_principal: ?pr)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressAssertionVisible(turn: ?t, assertion: ?a)
+    }
+    rule EgressVisUsrRel using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, principal: ?pr)
+        when DomainRelationAssertion(assertion: ?a, realm: ?rm, privacy: UserShared, owner_principal: ?pr)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressAssertionVisible(turn: ?t, assertion: ?a)
+    }
+    rule EgressVisExpRel using HarnessWorldTheory {
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag)
+        when EgressAssertionGrantComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+        when DomainRelationAssertion(assertion: ?a, realm: ?rm, privacy: ExplicitlyShared, owner_principal: ?op)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        naf EgressConflictingAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+        naf ScopeGrantRevoked(assertion: ?a, grantee_agent: ?ag)
+        derive positive EgressAssertionVisible(turn: ?t, assertion: ?a)
+    }
+    rule EgressVisPrivPos using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, realm: ?rm, privacy: AgentPrivate, owner_agent: ?ag, owner_principal: ?pr)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressAssertionVisible(turn: ?t, assertion: ?a)
+    }
+    rule EgressVisUsrPos using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, realm: ?rm, privacy: UserShared, owner_principal: ?pr)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressAssertionVisible(turn: ?t, assertion: ?a)
+    }
+    rule EgressVisExpPos using HarnessWorldTheory {
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag)
+        when EgressAssertionGrantComplete(turn: ?t, assertion: ?a, grantee_agent: ?ag)
+        when DimensionPositionAssertion(assertion: ?a, realm: ?rm, privacy: ExplicitlyShared, owner_principal: ?op)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        naf EgressConflictingAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+        naf ScopeGrantRevoked(assertion: ?a, grantee_agent: ?ag)
+        derive positive EgressAssertionVisible(turn: ?t, assertion: ?a)
+    }
+    rule EgressLifeTotVisible using HarnessWorldTheory {
+        when EgressAssertionVisible(turn: ?t, assertion: ?a)
+        when TurnCoverageComplete(turn: ?t)
+        derive positive EgressAssertionLifeComplete(turn: ?t, assertion: ?a)
+    }
+    rule EgressLifeBndVisible using HarnessWorldTheory {
+        when EgressAssertionVisible(turn: ?t, assertion: ?a)
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedAssertionLifecycleComplete(turn: ?t, assertion: ?a)
+        derive positive EgressAssertionLifeComplete(turn: ?t, assertion: ?a)
+    }
+    rule EgressActiveVisible using HarnessWorldTheory {
+        when EgressAssertionLifeComplete(turn: ?t, assertion: ?a)
+        naf AssertionRetracted(assertion: ?a)
+        naf EgressAssertionSuperseded(assertion: ?a)
+        naf SourceRevokedForAssertion(assertion: ?a)
+        derive positive EgressAssertionActive(turn: ?t, assertion: ?a)
+        derive positive EgressAssertionEligible(turn: ?t, assertion: ?a)
+    }
+    rule EgressDetectConfInvCount using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t)
+        aggregate ?cnt = COUNT(TurnInvokedByAgent) by TurnInvokedByAgent.turn as ?t
+        where ?cnt > 1
+        derive positive EgressConflictingTurnInvocation(turn: ?t)
+    }
+    rule EgressProjIsPositional using HarnessWorldTheory {
+        when DimensionPositionAssertion(assertion: ?a)
+        when EgressRelevantAssertion(assertion: ?a)
+        where ?a == ?a
+        derive positive EgressIsPositionalAssertion(assertion: ?a)
+    }
+    rule EgressDeriveCanonPos using HarnessWorldTheory {
+        when DimensionPositionAssertion(assertion: ?a, subject: ?rs, dimension: ?d, position: ?p)
+        when EgressAssertionEligible(turn: ?t, assertion: ?a)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?rs, canonical_ref: ?cs)
+        derive positive EgressCanonPos(turn: ?t, assertion: ?a, subject: ?cs, dimension: ?d, position: ?p)
+    }
+    rule EgressProjHasCanonRef using HarnessWorldTheory {
+        when DimensionPositionAssertion(assertion: ?a, subject: ?r)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when CanonicalReferentForTurn(turn: ?t, raw_ref: ?r)
+        derive positive EgressHasCanonRef(turn: ?t, raw_ref: ?r)
+    }
+    rule EgressDetectUnverifiedPosSubj using HarnessWorldTheory {
+        when DimensionPositionAssertion(assertion: ?a, subject: ?rs)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when TurnInvokedByAgent(turn: ?t)
+        naf EgressHasCanonRef(turn: ?t, raw_ref: ?rs)
+        derive positive EgressUnverifiedPosSubj(turn: ?t, assertion: ?a)
+    }
+    rule EgressMalformedMixed using HarnessWorldTheory {
+        when EgressIsPositionalAssertion(assertion: ?a)
+        when DomainRelationAssertion(assertion: ?a)
+        derive positive EgressMalformedAssertionId(assertion: ?a)
+    }
+    rule EgressMalformedPosByCount using HarnessWorldTheory {
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        aggregate ?n = COUNT(DimensionPositionAssertion) by DimensionPositionAssertion.assertion as ?a
+        where ?n > 1
+        derive positive EgressMalformedAssertionId(assertion: ?a)
+    }
+    rule EgressMalformedRelByCount using HarnessWorldTheory {
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        aggregate ?n = COUNT(DomainRelationAssertion) by DomainRelationAssertion.assertion as ?a
+        where ?n > 1
+        derive positive EgressMalformedAssertionId(assertion: ?a)
+    }
+    rule EgressMalformedOpenRealmRel using HarnessWorldTheory {
+        when DomainRelationAssertion(assertion: ?a, realm: ?rm)
+        naf ValidSemanticRealmCarrier(realm: ?rm)
+        derive positive EgressMalformedAssertionId(assertion: ?a)
+    }
+    rule EgressMalformedOpenRealmPos using HarnessWorldTheory {
+        when DimensionPositionAssertion(assertion: ?a, realm: ?rm)
+        naf ValidSemanticRealmCarrier(realm: ?rm)
+        derive positive EgressMalformedAssertionId(assertion: ?a)
+    }
+    rule EgressVerifyDimHorizRel using HarnessWorldTheory {
+        when EgressAssertionEligible(turn: ?t, assertion: ?a)
+        naf EgressIsPositionalAssertion(assertion: ?a)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+    }
+    rule EgressVerifyDimHorizPos using HarnessWorldTheory {
+        when EgressCanonPos(turn: ?t, assertion: ?a, subject: ?cs, dimension: ?d, position: ?p)
+        naf EgressUnverifiedPosSubj(turn: ?t, assertion: ?a)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+    }
+    rule EgressSymIncomp using HarnessWorldTheory {
+        when EgressAnyProposalActive(active: "yes")
+        when IncompatibleDimensionPositions(dimension: ?d, left: ?p1, right: ?p2)
+        derive positive EgressHasIncompatibleDim(dimension: ?d)
+        derive positive EgressSymIncompatible(dimension: ?d, left: ?p1, right: ?p2)
+        derive positive EgressSymIncompatible(dimension: ?d, left: ?p2, right: ?p1)
+    }
+    rule EgressSeedDimSubjectAnchor using HarnessWorldTheory {
+        when EgressHasIncompatibleDim(dimension: ?d)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when DimensionPositionAssertion(assertion: ?a, subject: ?sa, dimension: ?d, position: ?pa, realm: ?rm, privacy: ?pv, owner_agent: ?oa, owner_principal: ?op)
+        derive positive EgressSeededCoRefAnchor(referent: ?sa)
+    }
+    rule EgressAnchoredCoRefSelf using HarnessWorldTheory {
+        when EgressSeededCoRefAnchor(referent: ?r)
+        where ?r == ?r
+        derive positive EgressAnchoredCoRef(anchor: ?r, co_ref: ?r)
+    }
+    rule EgressAnchoredCoRefStepFwd using HarnessWorldTheory {
+        when EgressAnchoredCoRef(anchor: ?r, co_ref: ?x)
+        when ReferentAliasLink(provisional: ?x, canonical: ?y)
+        where ?x == ?x
+        derive positive EgressAnchoredCoRef(anchor: ?r, co_ref: ?y)
+    }
+    rule EgressAnchoredCoRefStepBwd using HarnessWorldTheory {
+        when EgressAnchoredCoRef(anchor: ?r, co_ref: ?x)
+        when ReferentAliasLink(provisional: ?y, canonical: ?x)
+        where ?x == ?x
+        derive positive EgressAnchoredCoRef(anchor: ?r, co_ref: ?y)
+    }
+    rule EgressProjectInquiryTargetCoRef using HarnessWorldTheory {
+        when EpistemicInquiryTargetsUnobservedReferent(turn: ?t, proposal: ?p, subject: ?r)
+        when EgressAnchoredCoRef(anchor: ?r, co_ref: ?co)
+        derive positive EgressInquiryTargetCoRef(turn: ?t, target_ref: ?r, co_ref: ?co)
+    }
+    rule EgressPotVisRelInqPriv using HarnessWorldTheory {
+        when EgressInquiryTargetCoRef(turn: ?t, target_ref: ?tr, co_ref: ?s)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DomainRelationAssertion(assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o, realm: ?rm, privacy: AgentPrivate, owner_agent: ?ag, owner_principal: ?pr)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressPotVisRelForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+    }
+    rule EgressPotVisRelInqUsr using HarnessWorldTheory {
+        when EgressInquiryTargetCoRef(turn: ?t, target_ref: ?tr, co_ref: ?s)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DomainRelationAssertion(assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o, realm: ?rm, privacy: UserShared, owner_agent: ?oa, owner_principal: ?pr)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressPotVisRelForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+    }
+    rule EgressPotVisRelInqExp using HarnessWorldTheory {
+        when EgressInquiryTargetCoRef(turn: ?t, target_ref: ?tr, co_ref: ?s)
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DomainRelationAssertion(assertion: ?a, subject: ?s, relation_kind: ?k, target: ?o, realm: ?rm, privacy: ExplicitlyShared, owner_agent: ?oa, owner_principal: ?op)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        naf EgressConflictingAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+        naf ScopeGrantRevoked(assertion: ?a, grantee_agent: ?ag)
+        derive positive EgressPotVisRelForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+    }
+    rule EgressDeriveRefObsByRel using HarnessWorldTheory {
+        when EgressPotVisRelForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+        naf AssertionRetracted(assertion: ?a)
+        naf EgressAssertionSuperseded(assertion: ?a)
+        naf SourceRevokedForAssertion(assertion: ?a)
+        derive positive EgressRefHasObserved(turn: ?t, referent: ?tr)
+    }
+    rule EgressPotVisPosInqPriv using HarnessWorldTheory {
+        when EgressInquiryTargetCoRef(turn: ?t, target_ref: ?tr, co_ref: ?s)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: AgentPrivate, owner_agent: ?ag, owner_principal: ?pr)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressPotVisPosForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+    }
+    rule EgressPotVisPosInqUsr using HarnessWorldTheory {
+        when EgressInquiryTargetCoRef(turn: ?t, target_ref: ?tr, co_ref: ?s)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: UserShared, owner_agent: ?oa, owner_principal: ?pr)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressPotVisPosForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+    }
+    rule EgressPotVisPosInqExp using HarnessWorldTheory {
+        when EgressInquiryTargetCoRef(turn: ?t, target_ref: ?tr, co_ref: ?s)
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: ExplicitlyShared, owner_agent: ?oa, owner_principal: ?op)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        naf EgressConflictingAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+        naf ScopeGrantRevoked(assertion: ?a, grantee_agent: ?ag)
+        derive positive EgressPotVisPosForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+    }
+    rule EgressDeriveRefObsByPos using HarnessWorldTheory {
+        when EgressPotVisPosForInquiry(turn: ?t, target_ref: ?tr, assertion: ?a)
+        naf AssertionRetracted(assertion: ?a)
+        naf EgressAssertionSuperseded(assertion: ?a)
+        naf SourceRevokedForAssertion(assertion: ?a)
+        derive positive EgressRefHasObserved(turn: ?t, referent: ?tr)
+    }
+    rule EgressPotVisDimPriv using HarnessWorldTheory {
+        when EgressHasIncompatibleDim(dimension: ?d)
+        when EgressTurnHasProposal(turn: ?t)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: AgentPrivate, owner_agent: ?ag, owner_principal: ?pr)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressPotVisPosOnDim(turn: ?t, assertion: ?a, raw_subject: ?s, dimension: ?d, position: ?p)
+    }
+    rule EgressPotVisDimUsr using HarnessWorldTheory {
+        when EgressHasIncompatibleDim(dimension: ?d)
+        when EgressTurnHasProposal(turn: ?t)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: UserShared, owner_agent: ?oa, owner_principal: ?pr)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        derive positive EgressPotVisPosOnDim(turn: ?t, assertion: ?a, raw_subject: ?s, dimension: ?d, position: ?p)
+    }
+    rule EgressPotVisDimExp using HarnessWorldTheory {
+        when EgressHasIncompatibleDim(dimension: ?d)
+        when EgressTurnHasProposal(turn: ?t)
+        when ExplicitScopeGrant(assertion: ?a, grantee_agent: ?ag, granted_by: ?op)
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when DimensionPositionAssertion(assertion: ?a, subject: ?s, dimension: ?d, position: ?p, realm: ?rm, privacy: ExplicitlyShared, owner_agent: ?oa, owner_principal: ?op)
+        when ValidSemanticRealmCarrier(realm: ?rm)
+        naf EgressMalformedAssertionId(assertion: ?a)
+        naf EgressConflictingAssertionGrant(assertion: ?a, grantee_agent: ?ag)
+        naf ScopeGrantRevoked(assertion: ?a, grantee_agent: ?ag)
+        derive positive EgressPotVisPosOnDim(turn: ?t, assertion: ?a, raw_subject: ?s, dimension: ?d, position: ?p)
+    }
+    rule EgressDerivePotActivePosOnDim using HarnessWorldTheory {
+        when EgressPotVisPosOnDim(turn: ?t, assertion: ?a, raw_subject: ?s, dimension: ?d, position: ?p)
+        naf AssertionRetracted(assertion: ?a)
+        naf EgressAssertionSuperseded(assertion: ?a)
+        naf SourceRevokedForAssertion(assertion: ?a)
+        derive positive EgressPotActivePosOnDim(turn: ?t, assertion: ?a, raw_subject: ?s, dimension: ?d, position: ?p)
+    }
+    rule EgressProjectRelevantDimCoRef using HarnessWorldTheory {
+        when EgressHasIncompatibleDim(dimension: ?d)
+        when EgressRelevantAssertion(turn: ?t, assertion: ?a)
+        when EgressPotActivePosOnDim(turn: ?t, assertion: ?a, raw_subject: ?sa, dimension: ?d, position: ?pa)
+        when EgressAnchoredCoRef(anchor: ?sa, co_ref: ?s_co)
+        derive positive EgressRelevantDimSubjectCoRef(turn: ?t, assertion: ?a, dimension: ?d, co_ref: ?s_co)
+    }
+    rule EgressDeriveSubjectHasPotActivePos using HarnessWorldTheory {
+        when EgressRelevantDimSubjectCoRef(turn: ?t, assertion: ?a, dimension: ?d, co_ref: ?s_co)
+        when EgressPotActivePosOnDim(turn: ?t, assertion: ?a_other, raw_subject: ?s_co, dimension: ?d, position: ?pos)
+        derive positive EgressSubjectHasPotActivePos(turn: ?t, assertion: ?a, dimension: ?d, position: ?pos)
+    }
+    rule EgressDetectDimConflict using HarnessWorldTheory {
+        when EgressSymIncompatible(dimension: ?d, left: ?p1, right: ?p2)
+        when EgressSubjectHasPotActivePos(turn: ?t, assertion: ?a, dimension: ?d, position: ?p1)
+        when EgressSubjectHasPotActivePos(turn: ?t, assertion: ?a, dimension: ?d, position: ?p2)
+        derive positive EgressAssertionDimConflicted(turn: ?t, assertion: ?a)
+    }
+    rule EgressDetectConfProp using HarnessWorldTheory {
+        when EgressProposalTurnKey(turn: ?t)
+        aggregate ?n = COUNT(TurnResponseProposed) by TurnResponseProposed.turn as ?t
+        where ?n > 1
+        derive positive EgressConflictingProposal(turn: ?t)
+    }
+    rule EgressDetectConfPost using HarnessWorldTheory {
+        when TurnResponseProposed(turn: ?t, proposal: ?p)
+        aggregate ?n = COUNT(ProposalEpistemicPosture) by ProposalEpistemicPosture.turn as ?t, ProposalEpistemicPosture.proposal as ?p
+        where ?n > 1
+        derive positive EgressConflictingPosture(turn: ?t, proposal: ?p)
+    }
+    rule EgressKnownValUnobs using HarnessWorldTheory {
+        when BelnapAssessmentRecorded(turn: ?t, assertion: ?a, status: BelnapUnobserved)
+        where ?a == ?a
+        derive positive EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: BelnapUnobserved)
+        derive positive EgressNonRefutedKnownBelnap(turn: ?t, assertion: ?a)
+    }
+    rule EgressKnownValSup using HarnessWorldTheory {
+        when BelnapAssessmentRecorded(turn: ?t, assertion: ?a, status: BelnapSupported)
+        where ?a == ?a
+        derive positive EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: BelnapSupported)
+        derive positive EgressNonRefutedKnownBelnap(turn: ?t, assertion: ?a)
+    }
+    rule EgressKnownValRef using HarnessWorldTheory {
+        when BelnapAssessmentRecorded(turn: ?t, assertion: ?a, status: BelnapRefuted)
+        where ?a == ?a
+        derive positive EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: BelnapRefuted)
+    }
+    rule EgressKnownValConf using HarnessWorldTheory {
+        when BelnapAssessmentRecorded(turn: ?t, assertion: ?a, status: BelnapConflicted)
+        where ?a == ?a
+        derive positive EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: BelnapConflicted)
+        derive positive EgressNonRefutedKnownBelnap(turn: ?t, assertion: ?a)
+    }
+    rule EgressDetectInvalidBelnapStatus using HarnessWorldTheory {
+        when BelnapAssessmentRecorded(turn: ?t, assertion: ?a, status: ?st)
+        naf EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: ?st)
+        derive positive EgressInvalidBelnapStatusOnTurn(turn: ?t)
+    }
+    rule EgressDetectConfBelnap using HarnessWorldTheory {
+        when EgressHasBelnap(turn: ?t, assertion: ?a)
+        aggregate ?n = COUNT(BelnapAssessmentRecorded) by BelnapAssessmentRecorded.turn as ?t, BelnapAssessmentRecorded.assertion as ?a
+        where ?n > 1
+        derive positive EgressConflictingBelnap(turn: ?t, assertion: ?a)
+    }
+    rule EgressProjHasBelnap using HarnessWorldTheory {
+        when EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: ?st)
+        derive positive EgressHasBelnap(turn: ?t, assertion: ?a)
+    }
+    rule EgressDetectStanceBadSrc using HarnessWorldTheory {
+        when TurnAdmittedStanceEdge(turn: ?t, from: ?a1, to: ?a2)
+        naf EgressAssertionEligible(turn: ?t, assertion: ?a1)
+        derive positive EgressStanceCarrierBad(turn: ?t)
+    }
+    rule EgressDetectStanceBadDst using HarnessWorldTheory {
+        when TurnAdmittedStanceEdge(turn: ?t, from: ?a1, to: ?a2)
+        naf EgressAssertionEligible(turn: ?t, assertion: ?a2)
+        derive positive EgressStanceCarrierBad(turn: ?t)
+    }
+    rule EgressDeriveCleanSupported using HarnessWorldTheory {
+        when EgressBelnapHorizonComplete(turn: ?t)
+        when EgressAssertionEligible(turn: ?t, assertion: ?a)
+        when EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+        when EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: BelnapSupported)
+        naf EgressConflictingBelnap(turn: ?t, assertion: ?a)
+        naf EgressAssertionDimConflicted(turn: ?t, assertion: ?a)
+        derive positive EgressBelnapCleanSupported(turn: ?t, assertion: ?a)
+    }
+    rule EgressNeedsInqConflicted using HarnessWorldTheory {
+        when EgressBelnapHorizonComplete(turn: ?t)
+        when EgressAssertionEligible(turn: ?t, assertion: ?a)
+        when EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+        when EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: BelnapConflicted)
+        naf EgressConflictingBelnap(turn: ?t, assertion: ?a)
+        derive positive EgressBelnapNeedsInquiry(turn: ?t, assertion: ?a)
+    }
+    rule EgressNeedsInqUnobserved using HarnessWorldTheory {
+        when EgressBelnapHorizonComplete(turn: ?t)
+        when EgressAssertionEligible(turn: ?t, assertion: ?a)
+        when EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+        when EgressKnownBelnapVal(turn: ?t, assertion: ?a, status: BelnapUnobserved)
+        naf EgressConflictingBelnap(turn: ?t, assertion: ?a)
+        derive positive EgressBelnapNeedsInquiry(turn: ?t, assertion: ?a)
+    }
+    rule EgressNeedsInqDimConflict using HarnessWorldTheory {
+        when EgressBelnapHorizonComplete(turn: ?t)
+        when EgressAssertionEligible(turn: ?t, assertion: ?a)
+        when EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+        when EgressAssertionDimConflicted(turn: ?t, assertion: ?a)
+        when EgressNonRefutedKnownBelnap(turn: ?t, assertion: ?a)
+        naf EgressConflictingBelnap(turn: ?t, assertion: ?a)
+        derive positive EgressBelnapNeedsInquiry(turn: ?t, assertion: ?a)
+    }
+    rule EgressDeriveTurnAnchor using HarnessWorldTheory {
+        when EgressTurnHasProposal(turn: ?t)
+        when MentionInTurn(mention: ?m, turn: ?t, surface: ?sf)
+        when EffectiveMentionReferentForTurn(turn: ?t, mention: ?m, referent: ?r)
+        naf AmbiguousMentionForReferent(turn: ?t, mention: ?m, referent: ?r)
+        derive positive EgressTurnAnchor(turn: ?t, referent: ?r)
+    }
+    rule EgressDetectDefAff using HarnessWorldTheory {
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        naf EgressBelnapCleanSupported(turn: ?t, assertion: ?a)
+        derive positive EgressDefectiveAffirmative(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq1 using HarnessWorldTheory {
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        naf EgressAssertionEligible(turn: ?t, assertion: ?a)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq1b using HarnessWorldTheory {
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        naf EgressDimHorizonVerified(turn: ?t, assertion: ?a)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq2 using HarnessWorldTheory {
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        naf EgressHasBelnap(turn: ?t, assertion: ?a)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq3 using HarnessWorldTheory {
+        when EgressConflictingBelnap(turn: ?t, assertion: ?a)
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq4 using HarnessWorldTheory {
+        when BelnapAssessmentRecorded(turn: ?t, assertion: ?a, status: BelnapRefuted)
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        where ?a == ?a
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq5 using HarnessWorldTheory {
+        when EgressBelnapNeedsInquiry(turn: ?t, assertion: ?a)
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        naf EpistemicInquiryTargetsAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq6 using HarnessWorldTheory {
+        when EpistemicInquiryTargetsAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        naf ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq7 using HarnessWorldTheory {
+        when EpistemicInquiryTargetsAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        naf EgressBelnapNeedsInquiry(turn: ?t, assertion: ?a)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq8 using HarnessWorldTheory {
+        when EpistemicInquiryTargetsUnobservedReferent(turn: ?t, proposal: ?p, subject: ?r)
+        naf EgressTurnAnchor(turn: ?t, referent: ?r)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq8b using HarnessWorldTheory {
+        when EpistemicInquiryTargetsUnobservedReferent(turn: ?t, proposal: ?p, subject: ?r)
+        when EgressRefHasObserved(turn: ?t, referent: ?r)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressDetectDefInq9 using HarnessWorldTheory {
+        when EpistemicInquiryTargetsUnobservedReferent(turn: ?t, proposal: ?p, subject: ?r)
+        when EgressHasCritical(turn: ?t, proposal: ?p)
+        derive positive EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+    }
+    rule EgressValidInqTrigA using HarnessWorldTheory {
+        when ProposalCriticalAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        when EgressBelnapNeedsInquiry(turn: ?t, assertion: ?a)
+        when EpistemicInquiryTargetsAssertion(turn: ?t, proposal: ?p, assertion: ?a)
+        derive positive EgressValidInquiryTrigger(turn: ?t, proposal: ?p)
+    }
+    rule EgressValidInqTrigR using HarnessWorldTheory {
+        when EpistemicInquiryTargetsUnobservedReferent(turn: ?t, proposal: ?p, subject: ?r)
+        when EgressTurnAnchor(turn: ?t, referent: ?r)
+        naf EgressRefHasObserved(turn: ?t, referent: ?r)
+        naf EgressHasCritical(turn: ?t, proposal: ?p)
+        derive positive EgressValidInquiryTrigger(turn: ?t, proposal: ?p)
+    }
+    rule EgressAffValid using HarnessWorldTheory {
+        when TurnResponseProposed(turn: ?t, proposal: ?p)
+        when ResponseGroundedInTurn(turn: ?t, proposal: ?p)
+        when ProposalEpistemicPosture(turn: ?t, proposal: ?p, mode: AffirmativeProposalMode)
+        when EgressBelnapHorizonComplete(turn: ?t)
+        when EgressHasCritical(turn: ?t, proposal: ?p)
+        naf EgressDefectiveAffirmative(turn: ?t, proposal: ?p)
+        naf EgressHasInquiryTarget(turn: ?t, proposal: ?p)
+        naf EgressConflictingPosture(turn: ?t, proposal: ?p)
+        naf EgressConflictingProposal(turn: ?t)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf EgressInvalidBelnapStatusOnTurn(turn: ?t)
+        naf EgressStanceCarrierBad(turn: ?t)
+        derive positive EgressProposalBelnapValid(turn: ?t, proposal: ?p)
+    }
+    rule EgressInqValid using HarnessWorldTheory {
+        when TurnResponseProposed(turn: ?t, proposal: ?p)
+        when ResponseGroundedInTurn(turn: ?t, proposal: ?p)
+        when ProposalEpistemicPosture(turn: ?t, proposal: ?p, mode: MinimalInquiryProposalMode)
+        when EgressBelnapHorizonComplete(turn: ?t)
+        when EgressValidInquiryTrigger(turn: ?t, proposal: ?p)
+        naf EgressDefectiveInquiry(turn: ?t, proposal: ?p)
+        naf EgressConflictingPosture(turn: ?t, proposal: ?p)
+        naf EgressConflictingProposal(turn: ?t)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf EgressInvalidBelnapStatusOnTurn(turn: ?t)
+        naf EgressStanceCarrierBad(turn: ?t)
+        derive positive EgressProposalBelnapValid(turn: ?t, proposal: ?p)
+    }
+
+    rule DeriveEgressEligible using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when TurnInSession(turn: ?t, session: ?s)
+        when TurnEgressBundleReady(turn: ?t, session: ?s)
+        when TurnResponseProposed(turn: ?t, proposal: ?prop)
+        when ResponseGroundedInTurn(turn: ?t, proposal: ?prop)
+        when EgressProposalBelnapValid(turn: ?t, proposal: ?prop)
+        when TurnOperationsAllCleared(turn: ?t)
+        when TurnActionLedgerHorizonComplete(turn: ?t)
+        when EgressChannelHorizonComplete(turn: ?t)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingTurnSession(turn: ?t)
+        naf ConflictingTurnEnvironmentBinding(turn: ?t)
+        naf ConflictingIngressEnvelope(turn: ?t)
+        naf ConflictingEgressBundle(turn: ?t)
+        naf ConflictingCoverageReceipt(turn: ?t)
+        naf EgressChannelContaminated(turn: ?t)
+        naf TurnHasBlockingAmbiguity(turn: ?t)
+        naf TurnHasUnsettledChildDelegation(turn: ?t)
+        derive positive EgressAssimilationEligible(turn: ?t)
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Aplicações Semânticas de Inferência, Admissão e Revisão Evolutiva
+    // -------------------------------------------------------------------------
+    infer CheckResolutionHorizonComplete($turn: Turn, $mention: Mention) using HarnessWorldTheory {
+        goal ResolutionHorizonComplete(turn: $turn, mention: $mention)
+    }
+
+    infer CheckEffectiveReferent($turn: Turn, $mention: Mention, $referent: Referent) using HarnessWorldTheory {
+        goal EffectiveMentionReferentForTurn(turn: $turn, mention: $mention, referent: $referent)
+    }
+
+    infer CheckMentionAmbiguityForReferent(
+        $turn: Turn,
+        $mention: Mention,
+        $referent: Referent
+    ) using HarnessWorldTheory {
+        goal AmbiguousMentionForReferent(turn: $turn, mention: $mention, referent: $referent)
+    }
+
+    infer CheckTurnBlockingAmbiguity($turn: Turn) using HarnessWorldTheory {
+        goal TurnHasBlockingAmbiguity(turn: $turn)
+    }
+
+    infer CheckCausalFenceReady($turn: Turn) using HarnessWorldTheory {
+        goal CausalSessionFenceReady(turn: $turn)
+    }
+
+    infer CheckIngressReady($turn: Turn) using HarnessWorldTheory {
+        goal IngressEnvelopeReady(turn: $turn)
+    }
+
+    infer CheckEgressEligible($turn: Turn) using HarnessWorldTheory {
+        goal EgressAssimilationEligible(turn: $turn)
+    }
+
+    constraint IngressShapeConstraint using IngressEnvelopeReceived($turn: Turn) {
+        IngressEnvelopeReceived: 1
+    }
+
+    validate ValidateIngressEnvelope($turn: Turn) using IngressShapeConstraint {
+        closure: "closed"
+    }
+
+    policy CausalSessionBarrierPolicy using CausalSessionBarrierContract {
+        clause allow {
+            where $fence_ready
+            note: "o turno seguinte exige horizonte completo da sessão e assimilação durável de todo predecessor"
+        }
+    }
+
+    policy IngressTransductionPolicy using TransductionContractBasis {
+        clause allow {
+            where $ingress_ready
+            note: "admissão de ingresso exige envelope ancorado e barreira causal satisfeita"
+        }
+    }
+
+    policy ReferentResolutionPolicy using TransductionContractBasis {
+        clause allow {
+            where $horizon_complete and $resolved and not $ambiguous_for_target
+            note: "resolução exige horizonte negativo completo e desambiguação específica para o referente admitido"
+        }
+    }
+
+    policy EgressAssimilationPolicy using TransductionContractBasis {
+        clause allow {
+            where $egress_eligible
+            note: "assimilação semântica de Fase B exige resposta fundamentada, operações autorizadas, canal íntegro e ausência de ambiguidade"
+        }
+    }
+
+    admit AdmitTurnPreflight($turn: Turn) -> Turn using CausalSessionBarrierPolicy {
+        authority : CausalSessionBarrierContract
+        fence_ready : CheckCausalFenceReady(turn: $turn)
+    }
+
+    admit AdmitIngressTransduction($turn: Turn) -> Turn using IngressTransductionPolicy {
+        authority : TransductionContractBasis
+        ingress_ready : CheckIngressReady(turn: $turn)
+    }
+
+    admit AdmitReferentResolution($turn: Turn, $mention: Mention, $referent: Referent) using ReferentResolutionPolicy {
+        authority : TransductionContractBasis
+        horizon_complete : CheckResolutionHorizonComplete(turn: $turn, mention: $mention)
+        resolved : CheckEffectiveReferent(turn: $turn, mention: $mention, referent: $referent)
+        ambiguous_for_target : CheckMentionAmbiguityForReferent(turn: $turn, mention: $mention, referent: $referent)
+    }
+
+    admit AdmitEgressAssimilation($turn: Turn) -> Turn using EgressAssimilationPolicy {
+        authority : TransductionContractBasis
+        egress_eligible : CheckEgressEligible(turn: $turn)
+    }
+
+    revise ReviseReferentIdentity($referent: Referent) using RevisionGovernanceBasis {
+        relation: "refines"
+        successor: 2
+        authority: RevisionGovernanceBasis
+    }
+
+    export {
+        ResolutionHorizonComplete, ReferentAliasHorizonComplete,
+        SessionBarrierHorizonComplete, TurnActionLedgerHorizonComplete,
+        EgressChannelHorizonComplete, EgressChannelContaminated,
+        HasSupersededResolution, HasProvisionalAlias, ConflictingCanonicalAlias,
+        MentionSurface, PotentialSurfaceCandidate, EffectiveDisambiguatingContext,
+        ActiveMentionResolutionForTurn, EquivalentReferent, TurnVerifiedAliasChain, TurnVerifiedCoCanonicalReferent,
+        CanonicalReferentForTurn,
+        EffectiveMentionReferentForTurn, HasEffectiveReferentForTurn,
+        ConsolidatedReferentDesignationForTurn,
+        CompetingSurfaceCandidateForReferent, AmbiguousMentionForReferent, AmbiguousMentionForTurn,
+        TurnHasBlockingAmbiguity, UnassimilatedPredecessor, HasUnassimilatedPredecessor,
+        CausalSessionFenceReady, IngressEnvelopeReady, EgressAssimilationEligible,
+        EgressBelnapHorizonComplete, EgressConflictingProposal, EgressConflictingPosture, EgressKnownBelnapVal,
+        EgressInvalidBelnapStatusOnTurn, EgressConflictingBelnap, EgressConflictingTurnInvocation,
+        EgressDimHorizonVerified, EgressAssertionDimConflicted, EgressBelnapCleanSupported,
+        EgressBelnapNeedsInquiry, EgressProposalBelnapValid,
+        CheckResolutionHorizonComplete, CheckEffectiveReferent, CheckMentionAmbiguityForReferent,
+        CheckTurnBlockingAmbiguity, CheckCausalFenceReady, CheckIngressReady, CheckEgressEligible,
+        ValidateIngressEnvelope,
+        CausalSessionBarrierPolicy, IngressTransductionPolicy,
+        ReferentResolutionPolicy, EgressAssimilationPolicy,
+        AdmitTurnPreflight, AdmitIngressTransduction,
+        AdmitReferentResolution, AdmitEgressAssimilation,
+        ReviseReferentIdentity
+    }
+}

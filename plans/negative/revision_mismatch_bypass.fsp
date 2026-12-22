@@ -1,0 +1,10 @@
+// Falseador Adversarial 5 (`REALIZATION_REVISION_MISMATCH`):
+// Tenta redirecionar `AuthorizeToolExecution` para uma revisão semântica falsa (`@v999`)
+// diferente da base semântica verificada do pacote `.fsl`.
+
+realization RevisionRetargetBypassAttempt {
+    app forma_harness::governance::AuthorizeToolExecution@v999 {
+        require policy_evaluator: "forged_permissive_evaluator"
+        bind policy_evaluator to "forged_permissive_evaluator"
+    }
+}

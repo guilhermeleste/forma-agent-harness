@@ -1,0 +1,511 @@
+// Forma Agent Harness v0.3.0 — Perfil de Realização Local Single-Node (`local.fsp`)
+//
+// Realiza declarativamente o pacote `forma.agent.harness` (`v0.3.0`) para estação local (CLI / Desktop / SUI),
+// vinculando os contratos semânticos diretamente aos motores oficiais da plataforma Forma:
+// 1. Dois slots probabilísticos estritamente confinados (`primary_model_id` e `auxiliary_model_id`);
+// 2. Motores nativos FormaKV (`formasl-storage` + `forma-kv-adapter`, `formasl-durable-operation` DOC,
+//    `formasl-reactive` RAC-01/02);
+// 3. As 13 famílias completas de efetores e interoperabilidade do Agente 1.0 (`mrs-terminal` MRS-08,
+//    `formasl-effect-adapter` MRS-05, `forma-surfaces`, `formafs`/`formalake-core`, `fdoc`/`fdoc-corpus`,
+//    `fsheet-core`/`fsheet-calc`/`fsheet-interop`, `formalake-presentation`, `forma-continuum-runtime`,
+//    `forma-messaging`);
+// 4. Estágios cognitivos, gates `v0.3.0` (`governance`, `investigation`, `coordination`) e grupo conjunto
+//    `LocalSessionCausalBarrierGroup` realizando `couple { phase_a_delivery, phase_b_egress }`.
+
+realization LocalSingleNodeHarness {
+    // 1. Slots Probabilísticos Confinados
+    capability forma_harness::world::PrimaryDeliberationSlot {
+        require primary_model_id: "forma/primary-deliberation-slot-v1"
+        require curated_seed_only: true
+        require raw_transcript_replay_forbidden: true
+        require vector_rag_forbidden: true
+        bind primary_model_id to external "model://local-workstation/gemini-2.5-pro"
+        bind curated_seed_only to true
+        bind raw_transcript_replay_forbidden to true
+        bind vector_rag_forbidden to true
+        prefer execution_locality: "workstation_low_latency"
+        limit max_input_tokens: 131072
+        limit max_output_tokens: 16384
+        budget deliberation_tokens_per_turn: 49152
+    }
+
+    capability forma_harness::world::AuxiliaryMembraneSlot {
+        require auxiliary_model_id: "forma/auxiliary-membrane-slot-v1"
+        require developer_owned_membrane: true
+        require operator_knob_restricted_to_model_id: true
+        require agent_profile_visibility_forbidden: true
+        require candidate_statute_confinement: true
+        require direct_tool_dispatch_forbidden: true
+        bind auxiliary_model_id to external "model://local-workstation/gemini-2.5-flash"
+        bind developer_owned_membrane to true
+        bind operator_knob_restricted_to_model_id to true
+        bind agent_profile_visibility_forbidden to true
+        bind candidate_statute_confinement to true
+        bind direct_tool_dispatch_forbidden to true
+        limit max_transduction_input_tokens: 16384
+        limit max_transduction_output_tokens: 4096
+        limit allow_operator_prompt_override: false
+        budget transduction_latency_ms: 1200
+    }
+
+    // 2. Backends Nativos FormaKV (`formasl-storage` + `forma-kv-adapter` + `formasl-durable-operation`)
+    capability forma_harness::world::NeighborhoodIndexBackend {
+        require structural_incidence_index: true
+        require negative_horizon_receipts: true
+        bind structural_incidence_index to external "formakv://local/incidence-neighborhood-index"
+        bind negative_horizon_receipts to true
+        limit max_hop_radius: 3
+        limit max_materialized_edges: 2048
+        budget index_scan_ms: 150
+    }
+
+    capability forma_harness::world::OriginVaultBackend {
+        require scoped_span_encryption: true
+        require revocation_tombstone_index: true
+        bind scoped_span_encryption to external "formakv://local/origin-span-vault"
+        bind revocation_tombstone_index to true
+        limit max_span_open_bytes: 65536
+        budget vault_read_ms: 100
+    }
+
+    capability forma_harness::world::SessionBarrierBackend {
+        require cas_fencing_ledger: true
+        require crash_safe_wal: true
+        bind cas_fencing_ledger to external "formakv://local/session-cas-barrier"
+        bind crash_safe_wal to true
+        limit max_pending_turns_per_session: 1
+        budget barrier_commit_ms: 100
+    }
+
+    // 3. As 13 Famílias de Efetores Físicos e Motores de Interoperabilidade da Plataforma Forma
+    capability forma_harness::world::TerminalTool {
+        require sandbox_confinement: true
+        require protected_asset_denylist: true
+        require typed_observation_receipt: true
+        bind sandbox_confinement to external "mrs-terminal://local/mrs08-bwrap-posix-shell"
+        bind protected_asset_denylist to true
+        bind typed_observation_receipt to true
+        limit command_timeout_ms: 30000
+        limit max_output_bytes: 262144
+        budget calls_per_turn: 16
+    }
+
+    capability forma_harness::world::BrowserTool {
+        require isolated_browser_context: true
+        require frame_observation_binding: true
+        require typed_observation_receipt: true
+        bind isolated_browser_context to external "forma-surfaces://local/ephemeral-situated-chromium"
+        bind frame_observation_binding to true
+        bind typed_observation_receipt to true
+        limit navigation_timeout_ms: 20000
+        limit max_dom_snapshot_bytes: 524288
+        budget calls_per_turn: 8
+    }
+
+    capability forma_harness::world::DesktopTool {
+        require isolated_desktop_display_session: true
+        require frame_observation_binding: true
+        require typed_observation_receipt: true
+        bind isolated_desktop_display_session to external "forma-surfaces://local/confined-situated-desktop"
+        bind frame_observation_binding to true
+        bind typed_observation_receipt to true
+        limit action_timeout_ms: 15000
+        limit max_frame_capture_bytes: 2097152
+        budget calls_per_turn: 8
+    }
+
+    capability forma_harness::world::FilesystemTool {
+        require workspace_root_jail: true
+        require symlink_escape_guard: true
+        require protected_asset_denylist: true
+        bind workspace_root_jail to external "formafs://local/scoped-workspace-jail-v2"
+        bind symlink_escape_guard to true
+        bind protected_asset_denylist to true
+        limit max_file_write_bytes: 4194304
+        budget calls_per_turn: 32
+    }
+
+    capability forma_harness::world::WebFetchTool {
+        require ssrf_private_cidr_block: true
+        require data_channel_untaint_scan: true
+        bind ssrf_private_cidr_block to external "formasl-effect://local/mrs05-http-fetch-confined"
+        bind data_channel_untaint_scan to true
+        limit response_max_bytes: 1048576
+        limit request_timeout_ms: 15000
+        budget calls_per_turn: 12
+    }
+
+    capability forma_harness::world::McpTool {
+        require stdio_process_isolation: true
+        require schema_validated_payload: true
+        bind stdio_process_isolation to external "formasl-effect://local/mrs05-mcp-sandboxed-host"
+        bind schema_validated_payload to true
+        limit call_timeout_ms: 20000
+        budget calls_per_turn: 16
+    }
+
+    capability forma_harness::world::FormaAppTool {
+        require coupled_domain_app_contract: true
+        require typed_claim_incorporation: true
+        bind coupled_domain_app_contract to external "forma-continuum://local/domain-app-ipc-bridge"
+        bind typed_claim_incorporation to true
+        limit ipc_timeout_ms: 10000
+        budget calls_per_turn: 16
+    }
+
+    capability forma_harness::world::ArchiveInteropTool {
+        require zipbomb_ratio_guard: true
+        require path_traversal_and_symlink_block: true
+        bind zipbomb_ratio_guard to external "formalake://local/confined-archive-extractor"
+        bind path_traversal_and_symlink_block to true
+        limit max_unpacked_bytes: 67108864
+        limit max_archive_entries: 4096
+        budget calls_per_turn: 8
+    }
+
+    capability forma_harness::world::StructuredDataTool {
+        require deterministic_schema_projection: true
+        require bounded_query_memory: true
+        bind deterministic_schema_projection to external "formalake://local/structured-data-engine"
+        bind bounded_query_memory to true
+        limit max_projected_rows: 50000
+        budget calls_per_turn: 16
+    }
+
+    capability forma_harness::world::DocumentInteropTool {
+        require lossless_cas_base_preservation: true
+        require explicit_conversion_loss_ledger: true
+        bind lossless_cas_base_preservation to external "fdoc-fsheet://local/lossless-doc-sheet-interop"
+        bind explicit_conversion_loss_ledger to true
+        limit max_document_bytes: 33554432
+        budget calls_per_turn: 12
+    }
+
+    capability forma_harness::world::PresentationInteropTool {
+        require slide_structure_preservation: true
+        require asset_integrity_check: true
+        bind slide_structure_preservation to external "formalake-presentation://local/slide-deck-engine"
+        bind asset_integrity_check to true
+        limit max_slides_per_deck: 200
+        budget calls_per_turn: 8
+    }
+
+    capability forma_harness::world::MediaInteropTool {
+        require codec_sandbox_confinement: true
+        require metadata_untaint_scan: true
+        bind codec_sandbox_confinement to external "formalake://local/sandboxed-media-transcoder"
+        bind metadata_untaint_scan to true
+        limit max_media_bytes: 134217728
+        budget calls_per_turn: 6
+    }
+
+    capability forma_harness::world::ProtectedArtifactTool {
+        require mandatory_secret_scrub_verification: true
+        require symmetric_three_scope_acl: true
+        bind mandatory_secret_scrub_verification to external "formakv://local/scrubbed-artifact-delivery"
+        bind symmetric_three_scope_acl to true
+        limit max_artifact_bytes: 67108864
+        budget calls_per_turn: 12
+    }
+
+    // 4. Estágios Produtivos do Turno Cognitivo (`ExecuteCognitiveTurn`) e Operadores Cognitivos
+    stage forma_harness::workflow::ExecuteCognitiveTurn#preflight {
+        require session_barrier: forma_harness::world::SessionBarrierBackend
+        bind session_barrier to external "formakv://local/session-cas-barrier"
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#ingress {
+        require membrane_slot: forma_harness::world::AuxiliaryMembraneSlot
+        bind membrane_slot to external "membrane://local/ingress-transducer"
+        limit max_candidate_claims_per_turn: 128
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#seed_context {
+        require neighborhood_index: forma_harness::world::NeighborhoodIndexBackend
+        bind neighborhood_index to external "formakv://local/incidence-neighborhood-index"
+        limit max_seed_assertions: 512
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#conflict_scan {
+        require conflict_detector: "deterministic_datalog_fixpoint"
+        bind conflict_detector to "deterministic_datalog_fixpoint"
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#skill_selection {
+        require skill_selector: "scoped_reactive_skill_index"
+        bind skill_selector to external "formakv://local/skill-registry-index"
+        limit max_selected_skills: 8
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#operation_gate {
+        require governance_engine: "prohibition_overrides_guard"
+        bind governance_engine to "prohibition_overrides_guard"
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#belnap_gate {
+        require belnap_closure_guard: "four_valued_paraconsistent_gate"
+        bind belnap_closure_guard to "four_valued_paraconsistent_gate"
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#criterion_gate {
+        require closure_verifier: "deterministic_turn_closure_gate"
+        bind closure_verifier to "deterministic_turn_closure_gate"
+        budget stage_gas: 200000
+    }
+
+    app forma_harness::cognition::ProjectFDOCStructure {
+        require transform_engine: "native_fdoc_structural_projector"
+        bind transform_engine to external "fdoc://local/native-transform-fdoc"
+        limit max_projected_blocks: 2048
+        budget app_gas: 200000
+    }
+
+    app forma_harness::cognition::ProjectFSheetStructure {
+        require transform_engine: "native_fsheet_structural_projector"
+        bind transform_engine to external "fsheet://local/native-transform-fsheet"
+        limit max_projected_cells: 10000
+        budget app_gas: 200000
+    }
+
+    app forma_harness::cognition::AnalyzeBelnapParaconsistency {
+        require analysis_operator: "iwsp_signed_stance_belnap"
+        bind analysis_operator to external "formasl://native/iwsp-signed-stance-belnap"
+        limit max_iterations: 32
+        budget app_gas: 200000
+    }
+
+    app forma_harness::cognition::AnalyzeNaryRoleIncidence {
+        require analysis_operator: "iwsp_higher_order_incidence"
+        bind analysis_operator to external "formasl://native/iwsp-higher-order-incidence"
+        limit max_hyperedges: 1024
+        budget app_gas: 200000
+    }
+
+    app forma_harness::cognition::AnalyzeReferentMotifs {
+        require analysis_operator: "iwsp_triangle_cycle_motif"
+        bind analysis_operator to external "formasl://native/iwsp-triangle-cycle-motif"
+        limit max_motifs: 512
+        budget app_gas: 200000
+    }
+
+    app forma_harness::cognition::SimulateCounterfactualWorld {
+        require scenario_sandbox: "isolated_ephemeral_snapshot"
+        bind scenario_sandbox to external "formasl://native/scenario-ephemeral-world"
+        limit max_hypothetical_transitions: 16
+        budget app_gas: 200000
+    }
+
+    app forma_harness::cognition::AuthorizeBelnapEpistemicClosure {
+        require belnap_epistemic_verifier: "paraconsistent_no_forced_conciliation"
+        bind belnap_epistemic_verifier to "paraconsistent_no_forced_conciliation"
+        budget app_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCounterfactualMutatingDispatch#counterfactual_sim {
+        require preflight_world_model: "mandatory_mutating_counterfactual_preflight"
+        bind preflight_world_model to external "formasl://native/scenario-ephemeral-world"
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::ExecuteCounterfactualMutatingDispatch#preflight_gate {
+        require preflight_invariant_guard: "prohibition_overrides_counterfactual_guard"
+        bind preflight_invariant_guard to "prohibition_overrides_counterfactual_guard"
+        budget stage_gas: 200000
+    }
+
+    app forma_harness::cognition::AuthorizeOriginSpanOpen {
+        require origin_vault: forma_harness::world::OriginVaultBackend
+        bind origin_vault to external "formakv://local/origin-span-vault"
+        budget app_gas: 200000
+    }
+
+    // 5. Aplicações Governadas de Ferramentas, Ação Situada, Artefatos, Documentos e Skills
+    app forma_harness::governance::AuthorizeToolExecution {
+        require policy_evaluator: "ternary_prohibition_overrides"
+        bind policy_evaluator to "ternary_prohibition_overrides"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::governance::AuthorizeSituatedUiAction {
+        require situated_ui_guard: "frame_referent_bound_situated_guard"
+        bind situated_ui_guard to external "forma-surfaces://local/situated-observation-guard"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::governance::AuthorizeProtectedArtifactDelivery {
+        require artifact_delivery_guard: "scrubbed_three_scope_artifact_guard"
+        bind artifact_delivery_guard to external "formakv://local/scrubbed-artifact-delivery"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::governance::AuthorizeLosslessDocumentInterop {
+        require document_interop_guard: "cas_lossless_fdoc_fsheet_guard"
+        bind document_interop_guard to external "fdoc-fsheet://local/lossless-doc-sheet-interop"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::governance::RequestToolExecution {
+        require action_journal: "durable_operation_coordinator_wal"
+        bind action_journal to external "formasl-doc://local/action-request-wal"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::skills::AuthorizeSkillPublication {
+        require sod_quorum_verifier: "double_sod_temporal_window_gate"
+        bind sod_quorum_verifier to "double_sod_temporal_window_gate"
+        budget app_gas: 200000
+    }
+
+    // 6. Regimes Investigativos Soberanos (`v0.3.0`: RE, P&D, Variantes e Deep Research)
+    app forma_harness::investigation::AuthorizeReCandidateContract {
+        require re_contract_verifier: "belnap_vault_backed_re_guard"
+        bind re_contract_verifier to external "formakv://local/re-evidence-vault-verifier"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::investigation::AuthorizeReReconstructionComparison {
+        require re_reconstruction_verifier: "five_dimension_adversarial_re_guard"
+        bind re_reconstruction_verifier to "five_dimension_adversarial_re_guard"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::investigation::AuthorizeReTargetExecution {
+        require re_target_exec_sandbox: "confined_counterfactual_re_sandbox"
+        bind re_target_exec_sandbox to external "mrs-terminal://local/mrs08-re-target-sandbox"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::investigation::AuthorizeRdConfirmation {
+        require rd_confirmation_verifier: "causal_before_independent_oracle_guard"
+        bind rd_confirmation_verifier to "causal_before_independent_oracle_guard"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::investigation::AuthorizeRdExperimentalProbe {
+        require rd_probe_confinement: "non_production_reserve_protected_probe"
+        bind rd_probe_confinement to external "mrs-terminal://local/mrs08-rd-probe-sandbox"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::investigation::AuthorizeRdProductionIntegration {
+        require rd_triple_sod_gate: "proposer_verifier_adopter_triple_sod"
+        bind rd_triple_sod_gate to "proposer_verifier_adopter_triple_sod"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::investigation::AuthorizeResearchExpansion {
+        require research_hop_budget_guard: "monotonic_hop_synthesis_reserve_guard"
+        bind research_hop_budget_guard to external "formasl-effect://local/mrs05-research-budget-ledger"
+        limit max_queries_ceiling: 24
+        limit max_remote_reads_ceiling: 80
+        limit max_expansion_hops: 2
+        budget app_gas: 200000
+    }
+
+    app forma_harness::investigation::AuthorizeResearchSynthesis {
+        require research_citation_verifier: "distinct_lineage_conflict_preserving_guard"
+        bind research_citation_verifier to external "fdoc-corpus://local/citation-lineage-verifier"
+        budget app_gas: 200000
+    }
+
+    // 7. Regimes Cooperativos Soberanos (`v0.3.0`: Mandatos, Subagentes, Enxames e Automações)
+    app forma_harness::coordination::AuthorizeMandatedResponsibilityAction {
+        require mandate_authority_guard: "responsibility_requires_active_mandate_guard"
+        bind mandate_authority_guard to "responsibility_requires_active_mandate_guard"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::VerifyResponsibilityPersistsAfterRevocation {
+        require accountability_ledger: "immutable_responsibility_audit_ledger"
+        bind accountability_ledger to external "formakv://local/responsibility-audit-ledger"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::AuthorizeSubagentDelegation {
+        require continuum_delegation_host: "monotonic_parcel_scope_subagent_spawner"
+        bind continuum_delegation_host to external "forma-continuum://local/subagent-delegation-host"
+        limit max_delegation_depth: 2
+        limit max_concurrent_siblings: 3
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::AuthorizeContributionIntegration {
+        require messaging_cas_integrator: "authenticated_cas_generation_envelope_gate"
+        bind messaging_cas_integrator to external "forma-messaging://local/subagent-contribution-bus"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::AuthorizeUncertainEffectReconciliation {
+        require durable_operation_reconciler: "external_readback_doc_reconciler"
+        bind durable_operation_reconciler to external "formasl-doc://local/uncertain-effect-reconciler"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::AuthorizeParentTaskClosure {
+        require parent_closure_barrier: "zero_open_or_unreconciled_children_gate"
+        bind parent_closure_barrier to external "forma-continuum://local/parent-task-barrier"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::AuthorizeSwarmCellClaim {
+        require swarm_lease_coordinator: "explicit_fsp_fenced_cas_cell_lease"
+        bind swarm_lease_coordinator to external "forma-continuum://local/swarm-cell-lease-table"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::AuthorizeSwarmWorkerExposure {
+        require swarm_parcel_allocator: "disjoint_parcel_delivery_reserve_guard"
+        bind swarm_parcel_allocator to external "forma-continuum://local/swarm-parcel-ledger"
+        budget app_gas: 200000
+    }
+
+    app forma_harness::coordination::AuthorizeAutomationOccurrence {
+        require reactive_schedule_dispatcher: "stable_revision_dedup_tick_scheduler"
+        bind reactive_schedule_dispatcher to external "formasl-reactive://local/rac01-automation-scheduler"
+        limit max_pending_backlog: 256
+        budget app_gas: 200000
+    }
+
+    // 8. Egresso Acoplado em Duas Fases e Grupo Conjunto da Barreira Causal (`CoupledTwoPhaseEgress`)
+    stage forma_harness::workflow::CoupledTwoPhaseEgress#criterion_gate {
+        require closure_verifier: "deterministic_turn_closure_gate"
+        bind closure_verifier to "deterministic_turn_closure_gate"
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_a_delivery {
+        require delivery_channel: "local_ui_stream_commit"
+        require barrier_fence_registration: true
+        bind delivery_channel to external "forma-surfaces://local/phase-a-response-stream"
+        bind barrier_fence_registration to true
+        limit delivery_ack_timeout_ms: 2000
+        budget stage_gas: 200000
+    }
+
+    stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_b_egress {
+        require assimilation_committer: "local_cas_world_assimilation"
+        require membrane_slot: forma_harness::world::AuxiliaryMembraneSlot
+        bind assimilation_committer to external "formakv://local/phase-b-world-committer"
+        bind membrane_slot to external "membrane://local/egress-assimilation-transducer"
+        limit assimilation_timeout_ms: 3000
+        budget stage_gas: 200000
+    }
+
+    group LocalSessionCausalBarrierGroup {
+        member stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_a_delivery
+        member stage forma_harness::workflow::CoupledTwoPhaseEgress#phase_b_egress
+        require barrier_contract: forma_harness::world::CausalSessionBarrierContract
+        require atomic_pending_to_completed_fence: true
+        bind barrier_contract to external "formakv://local/session-cas-barrier"
+        bind atomic_pending_to_completed_fence to true
+        limit max_unassimilated_predecessors: 0
+        budget coupled_egress_gas: 400000
+    }
+}

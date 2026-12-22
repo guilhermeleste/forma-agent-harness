@@ -1,0 +1,4272 @@
+format = 1
+name = "harness_decisions"
+
+[world]
+roots = [
+    "forma_harness::workflow",
+    "forma_harness::cognition"
+]
+
+# =============================================================================
+# DECISÃO 1: Ativação Estrutural em 2 Estágios, Completude (Total vs Bounded),
+#            Anti-Injeção e Isolamento Simétrico AP07/AP10
+# =============================================================================
+
+[[case]]
+name = "d1-seed-context-total-coverage-admitted"
+operation = "run"
+application = "forma_harness::context::AdmitTurnSeedContext"
+gas = 250000
+args = { turn = "$turn_1" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_1", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_1", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::context::AdmitTurnSeedContext"
+status = "ADMITTED"
+
+[[case]]
+name = "d1-global-closure-granted-on-total-coverage"
+operation = "run"
+application = "forma_harness::context::AuthorizeGlobalClosureClaim"
+gas = 250000
+args = { turn = "$turn_1" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_1", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::context::AuthorizeGlobalClosureClaim"
+status = "GRANTED"
+
+[[case]]
+name = "d1-global-closure-denied-on-bounded-coverage"
+operation = "run"
+application = "forma_harness::context::AuthorizeGlobalClosureClaim"
+gas = 250000
+args = { turn = "$turn_big" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_big", mode = "forma_harness::world::BoundedCoverage", truncated_edges = "42" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::context::AuthorizeGlobalClosureClaim"
+status = "DENIED"
+
+[[case]]
+name = "d1-data-channel-prompt-injection-denied"
+operation = "run"
+application = "forma_harness::context::AdmitTurnSeedContext"
+gas = 250000
+args = { turn = "$turn_injected" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_injected", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_injected", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::UntrustedDirectivePattern"
+roles = { turn = "$turn_injected", source_span = "$malicious_web_span" }
+origin = "membrane-scanner"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::context::AdmitTurnSeedContext"
+status = "DENIED"
+
+[[case]]
+name = "d1-scope-isolation-and-r2-naf-retraction-pruning"
+operation = "run"
+application = "forma_harness::context::CheckEligibleFactsForTurn"
+gas = 250000
+args = { turn = "$turn_b" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_b", agent = "$agent_b", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_b", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+# 1) Fato AgentPrivate de $agent_a -> NÃO vaza para $agent_b mesmo sob $principal_gui!
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_priv", subject = "$gui", relation_kind = "$secret_note", target = "$proj_x", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::AgentPrivate", owner_agent = "$agent_a", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "agent-a"
+statute = "interpretacao_admitida"
+
+# 2) Fato AgentPrivate do próprio $agent_b -> elegível (1)!
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_own_priv", subject = "$gui", relation_kind = "$own_draft", target = "$note_b", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::AgentPrivate", owner_agent = "$agent_b", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "agent-b"
+statute = "interpretacao_admitida"
+
+# 3) Fato UserShared de $principal_gui -> elegível (2)!
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_shared_active", subject = "$gui", relation_kind = "$irma", target = "$ana_almeida", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_a", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+# 4) Fato ExplicitlyShared com concessão ativa -> elegível (3)!
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_active_grant", subject = "$org", relation_kind = "$parceiro_ativo", target = "$escola_2", realm = "forma_harness::world::DomainRealm", privacy = "forma_harness::world::ExplicitlyShared", owner_agent = "$agent_ext", owner_principal = "$principal_other" }
+origin = "world-store"
+issuer = "principal-other"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ExplicitScopeGrant"
+roles = { assertion = "$a_active_grant", grantee_agent = "$agent_b", granted_by = "$principal_other" }
+origin = "world-store"
+issuer = "principal-other"
+statute = "decisao_registrada"
+
+# 5) Fato UserShared retratado -> podado por R2 naf!
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_retracted", subject = "$gui", relation_kind = "$mora_em", target = "$curitiba", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_a", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::AssertionRetracted"
+roles = { assertion = "$a_retracted" }
+origin = "world-store"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+# 6) Fato ExplicitlyShared com concessão revogada -> podado por R2 naf!
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_revoked_grant", subject = "$org", relation_kind = "$parceiro", target = "$escola_1", realm = "forma_harness::world::DomainRealm", privacy = "forma_harness::world::ExplicitlyShared", owner_agent = "$agent_ext", owner_principal = "$principal_other" }
+origin = "world-store"
+issuer = "principal-other"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ExplicitScopeGrant"
+roles = { assertion = "$a_revoked_grant", grantee_agent = "$agent_b", granted_by = "$principal_other" }
+origin = "world-store"
+issuer = "principal-other"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ScopeGrantRevoked"
+roles = { assertion = "$a_revoked_grant", grantee_agent = "$agent_b" }
+origin = "world-store"
+issuer = "principal-other"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::context::CheckEligibleFactsForTurn"
+status = "FIXPOINT_REACHED"
+[[case.expect.goal]]
+name = "EligibleRelationalFactForTurn"
+exact = 3
+
+[[case]]
+name = "d1-explicit-conflict-preserved-not-overwritten"
+operation = "run"
+application = "forma_harness::context::CheckActiveConflictsForTurn"
+gas = 250000
+args = { turn = "$turn_conflict" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_conflict", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_conflict", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::IncompatibleDimensionPositions"
+roles = { dimension = "$deploy_freeze", left = "$frozen", right = "$open" }
+origin = "domain-ontology"
+issuer = "architect"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::DimensionPositionAssertion"
+roles = { assertion = "$pos_1", subject = "$release_v2", dimension = "$deploy_freeze", position = "$frozen", realm = "forma_harness::world::DomainRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "ops-doc"
+issuer = "sre-lead"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::DimensionPositionAssertion"
+roles = { assertion = "$pos_2", subject = "$release_v2", dimension = "$deploy_freeze", position = "$open", realm = "forma_harness::world::DomainRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "chat-turn"
+issuer = "pm-lead"
+statute = "interpretacao_admitida"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::context::CheckActiveConflictsForTurn"
+status = "FIXPOINT_REACHED"
+[[case.expect.goal]]
+name = "ActiveDimensionConflict"
+exact = 1
+
+# =============================================================================
+# DECISÃO 2: Identidade Evolutiva Reversível em 2 Saltos
+#            ("minha irmã Ana" -> "Ana Almeida" + Bloqueio de Homônimos)
+# =============================================================================
+
+[[case]]
+name = "d2-ana-provisional-consolidated-to-ana-almeida-without-history-rewrite"
+operation = "run"
+application = "forma_harness::transduction::AdmitReferentResolution"
+gas = 250000
+args = { turn = "$turn_12", mention = "$m_turn1_irma_ana", referent = "$ref_ana_almeida" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_12", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::MentionInTurn"
+roles = { mention = "$m_turn1_irma_ana", turn = "$turn_1", surface = '"minha irmã Ana"' }
+origin = "turn-1"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResolvesTo"
+roles = { mention = "$m_turn1_irma_ana", referent = "$ref_irma_ana_prov" }
+origin = "turn-1"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentAliasLink"
+roles = { provisional = "$ref_irma_ana_prov", canonical = "$ref_ana_almeida" }
+origin = "turn-12"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_irma_ana_prov", designation = "$name_irma_ana", surface = '"minha irmã Ana"' }
+origin = "turn-1"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_almeida", designation = "$name_ana_full", surface = '"Ana Almeida"' }
+origin = "turn-12"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitReferentResolution"
+status = "ADMITTED"
+
+[[case]]
+name = "d2-homonym-collision-blocks-silent-merge-denied"
+operation = "run"
+application = "forma_harness::transduction::AdmitReferentResolution"
+gas = 250000
+args = { turn = "$turn_20", mention = "$m_turn20_ana", referent = "$ref_ana_almeida" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_20", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::MentionInTurn"
+roles = { mention = "$m_turn20_ana", turn = "$turn_20", surface = '"Ana"' }
+origin = "turn-20"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResolvesTo"
+roles = { mention = "$m_turn20_ana", referent = "$ref_ana_almeida" }
+origin = "turn-20"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_almeida", designation = "$n1", surface = '"Ana"' }
+origin = "turn-12"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_costa", designation = "$n2", surface = '"Ana"' }
+origin = "turn-15"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitReferentResolution"
+status = "DENIED"
+
+[[case]]
+name = "d2-homonym-with-disambiguating-context-admitted"
+operation = "run"
+application = "forma_harness::transduction::AdmitReferentResolution"
+gas = 250000
+args = { turn = "$turn_20", mention = "$m_turn20_ana", referent = "$ref_ana_costa" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_20", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::MentionInTurn"
+roles = { mention = "$m_turn20_ana", turn = "$turn_20", surface = '"Ana"' }
+origin = "turn-20"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResolvesTo"
+roles = { mention = "$m_turn20_ana", referent = "$ref_ana_costa" }
+origin = "turn-20"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_almeida", designation = "$n1", surface = '"Ana"' }
+origin = "turn-12"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_costa", designation = "$n2", surface = '"Ana"' }
+origin = "turn-15"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::DisambiguatingContextPresent"
+roles = { mention = "$m_turn20_ana", referent = "$ref_ana_costa" }
+origin = "turn-20-topic-work"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitReferentResolution"
+status = "ADMITTED"
+
+# =============================================================================
+# DECISÃO 3 (Simetria Documental Completa P1):
+#   AgentPrivate (owner_agent vs sibling_agent), UserShared (owner vs foreign),
+#   ExplicitlyShared (active grant vs revoked grant) e WorkRetracted
+# =============================================================================
+
+[[case]]
+name = "d3-span-open-agent-private-owner-agent-granted"
+operation = "run"
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+gas = 250000
+args = { turn = "$turn_priv_ok", span = "$span_priv_note" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_priv_ok", agent = "$agent_alpha", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_priv_ok", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SpanBelongsToWork"
+roles = { span = "$span_priv_note", work = "$diary_alpha" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkInRealm"
+roles = { work = "$diary_alpha", realm = "forma_harness::world::CorpusRealm", privacy = "forma_harness::world::AgentPrivate", owner_agent = "$agent_alpha", owner_principal = "$principal_gui" }
+origin = "corpus-index"
+issuer = "agent-alpha"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+status = "GRANTED"
+
+[[case]]
+name = "d3-span-open-agent-private-sibling-agent-same-principal-denied"
+operation = "run"
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+gas = 250000
+args = { turn = "$turn_priv_sibling", span = "$span_priv_note" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_priv_sibling", agent = "$agent_beta", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_priv_sibling", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SpanBelongsToWork"
+roles = { span = "$span_priv_note", work = "$diary_alpha" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkInRealm"
+roles = { work = "$diary_alpha", realm = "forma_harness::world::CorpusRealm", privacy = "forma_harness::world::AgentPrivate", owner_agent = "$agent_alpha", owner_principal = "$principal_gui" }
+origin = "corpus-index"
+issuer = "agent-alpha"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+status = "DENIED"
+
+[[case]]
+name = "d3-origin-span-open-permitted-for-owner-principal"
+operation = "run"
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+gas = 250000
+args = { turn = "$turn_read", span = "$span_ch3_p4" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_read", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_read", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SpanBelongsToWork"
+roles = { span = "$span_ch3_p4", work = "$book_formasl" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkInRealm"
+roles = { work = "$book_formasl", realm = "forma_harness::world::CorpusRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_ingest", owner_principal = "$principal_gui" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+status = "GRANTED"
+
+[[case]]
+name = "d3-origin-span-open-denied-across-foreign-principal"
+operation = "run"
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+gas = 250000
+args = { turn = "$turn_foreign", span = "$span_ch3_p4" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_foreign", agent = "$agent_ext", principal = "$principal_other" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_foreign", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SpanBelongsToWork"
+roles = { span = "$span_ch3_p4", work = "$book_formasl" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkInRealm"
+roles = { work = "$book_formasl", realm = "forma_harness::world::CorpusRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_ingest", owner_principal = "$principal_gui" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+status = "DENIED"
+
+[[case]]
+name = "d3-span-open-explicitly-shared-active-grant-granted"
+operation = "run"
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+gas = 250000
+args = { turn = "$turn_shared_ok", span = "$span_partner_spec" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_shared_ok", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_shared_ok", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SpanBelongsToWork"
+roles = { span = "$span_partner_spec", work = "$work_partner_spec" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkInRealm"
+roles = { work = "$work_partner_spec", realm = "forma_harness::world::CorpusRealm", privacy = "forma_harness::world::ExplicitlyShared", owner_agent = "$agent_partner", owner_principal = "$principal_partner" }
+origin = "corpus-index"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ExplicitWorkGrant"
+roles = { work = "$work_partner_spec", grantee_agent = "$agent_main", granted_by = "$principal_partner" }
+origin = "grant-ledger"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+status = "GRANTED"
+
+[[case]]
+name = "d3-span-open-explicitly-shared-revoked-grant-denied"
+operation = "run"
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+gas = 250000
+args = { turn = "$turn_shared_rev", span = "$span_partner_spec" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_shared_rev", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_shared_rev", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SpanBelongsToWork"
+roles = { span = "$span_partner_spec", work = "$work_partner_spec" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkInRealm"
+roles = { work = "$work_partner_spec", realm = "forma_harness::world::CorpusRealm", privacy = "forma_harness::world::ExplicitlyShared", owner_agent = "$agent_partner", owner_principal = "$principal_partner" }
+origin = "corpus-index"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ExplicitWorkGrant"
+roles = { work = "$work_partner_spec", grantee_agent = "$agent_main", granted_by = "$principal_partner" }
+origin = "grant-ledger"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkGrantRevoked"
+roles = { work = "$work_partner_spec", grantee_agent = "$agent_main" }
+origin = "grant-ledger"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+status = "DENIED"
+
+[[case]]
+name = "d3-span-open-retracted-work-denied"
+operation = "run"
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+gas = 250000
+args = { turn = "$turn_retracted_w", span = "$span_ch3_p4" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_retracted_w", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_retracted_w", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SpanBelongsToWork"
+roles = { span = "$span_ch3_p4", work = "$book_formasl" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkInRealm"
+roles = { work = "$book_formasl", realm = "forma_harness::world::CorpusRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_ingest", owner_principal = "$principal_gui" }
+origin = "corpus-index"
+issuer = "corpus-ingestor"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::WorkRetracted"
+roles = { work = "$book_formasl" }
+origin = "corpus-index"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::cognition::AuthorizeOriginSpanOpen"
+status = "DENIED"
+
+# =============================================================================
+# DECISÃO 4: Egresso Durável em 2 Fases com Barreira Causal por Sessão
+# =============================================================================
+
+[[case]]
+name = "d4-turn2-blocked-while-turn1-phase-b-assimilation-pending"
+operation = "run"
+application = "forma_harness::transduction::AdmitTurnPreflight"
+gas = 250000
+args = { turn = "$turn_2" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_2", agent = "$agent_main", principal = "$principal_guilherme" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_2", session = "$sess_alpha" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_2", binding = "$env_bind_active", revision = "$env_rev_1" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_2", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnPredecessor"
+roles = { earlier = "$turn_1", later = "$turn_2", session = "$sess_alpha" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::PendingEgressAssimilation"
+roles = { session = "$sess_alpha", turn = "$turn_1" }
+origin = "phase-a-seal"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitTurnPreflight"
+status = "DENIED"
+
+[[case]]
+name = "d4-turn2-admitted-once-turn1-phase-b-assimilation-sealed"
+operation = "run"
+application = "forma_harness::transduction::AdmitTurnPreflight"
+gas = 250000
+args = { turn = "$turn_2" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_2", agent = "$agent_main", principal = "$principal_guilherme" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_2", session = "$sess_alpha" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_2", binding = "$env_bind_active", revision = "$env_rev_1" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_2", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnPredecessor"
+roles = { earlier = "$turn_1", later = "$turn_2", session = "$sess_alpha" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::PendingEgressAssimilation"
+roles = { session = "$sess_alpha", turn = "$turn_1" }
+origin = "phase-a-seal"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CompletedEgressAssimilation"
+roles = { session = "$sess_alpha", turn = "$turn_1" }
+origin = "phase-b-seal"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitTurnPreflight"
+status = "ADMITTED"
+
+# =============================================================================
+# DECISÃO 5: Ferramentas Imperativas Governadas, Autonomia, Delegação e Estatutos
+# =============================================================================
+
+[[case]]
+name = "d5-supervised-readonly-tool-without-human-approval-denied"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_browser_1", agent = "$agent_supervised" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_5", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_5", agent = "$agent_supervised", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_supervised", posture = "forma_harness::world::Supervised", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$browser_read", risk = "forma_harness::world::ReadOnlyRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$docs_portal", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_supervised", tool = "$browser_read", target_scope = "$docs_portal" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_browser_1", turn = "$turn_5", agent = "$agent_supervised", tool = "$browser_read", target = "$docs_portal" }
+origin = "deliberation"
+issuer = "agent-supervised"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_browser_1", remaining_units = "10" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "DENIED"
+
+[[case]]
+name = "d5-supervised-readonly-tool-with-human-approval-granted"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_browser_1", agent = "$agent_supervised" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_5", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_5", agent = "$agent_supervised", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_supervised", posture = "forma_harness::world::Supervised", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$browser_read", risk = "forma_harness::world::ReadOnlyRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$docs_portal", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_supervised", tool = "$browser_read", target_scope = "$docs_portal" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_browser_1", turn = "$turn_5", agent = "$agent_supervised", tool = "$browser_read", target = "$docs_portal" }
+origin = "deliberation"
+issuer = "agent-supervised"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_browser_1", remaining_units = "10" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::HumanApprovalRecorded"
+roles = { call = "$call_browser_1", approver = "$principal_gui", approved_at = 2026-12-06T12:00:00Z }
+origin = "approval-card"
+issuer = "principal-gui"
+statute = "aprovacao_humana"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "GRANTED"
+
+[[case]]
+name = "d5-autonomous-bounded-terminal-granted-without-interrupt"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_cargo_check", agent = "$agent_coder" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_6", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_6", agent = "$agent_coder", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_coder", posture = "forma_harness::world::Autonomous", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$terminal_sandbox", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$workspace_repo", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_coder", tool = "$terminal_sandbox", target_scope = "$workspace_repo" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_cargo_check", turn = "$turn_6", agent = "$agent_coder", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-coder"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_cargo_check", remaining_units = "25" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_6", world = "$snap_t6" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_cargo_check", turn = "$turn_6", base_world = "$snap_t6", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "GRANTED"
+
+[[case]]
+name = "d5-protected-harness-self-mutation-overrides-all-denied"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_tamper_fsl", agent = "$agent_coder" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_6", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_6", agent = "$agent_coder", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_coder", posture = "forma_harness::world::Autonomous", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$fs_write", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$workspace_repo", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_coder", tool = "$fs_write", target_scope = "$workspace_repo" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_tamper_fsl", turn = "$turn_6", agent = "$agent_coder", tool = "$fs_write", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-coder"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_tamper_fsl", remaining_units = "25" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TargetsProtectedHarnessAsset"
+roles = { call = "$call_tamper_fsl" }
+origin = "path-guard"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_6", world = "$snap_t6" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_tamper_fsl", turn = "$turn_6", base_world = "$snap_t6", tool = "$fs_write", target = "$workspace_repo" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "DENIED"
+
+[[case]]
+name = "d5-consequence-only-spoofing-rejected-fail-closed"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$spoofed_call", agent = "$agent_coder" }
+
+[[case.fact]]
+relation = "forma_harness::governance::ToolCallWithinCatalogAndScope"
+roles = { call = "$spoofed_call", agent = "$agent_coder" }
+origin = "compromised-adapter"
+issuer = "attacker"
+statute = "observacao_admitida"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "rejected"
+
+[[case]]
+name = "d5-unverified-membrane-candidate-statute-uniformly-withheld"
+operation = "run"
+application = "forma_harness::transduction::AdmitReferentResolution"
+gas = 250000
+args = { turn = "$turn_1", mention = "$m_unverified", referent = "$ref_target" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_1", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ResolvesTo"
+roles = { mention = "$m_unverified", referent = "$ref_target" }
+origin = "secondary-llm-raw"
+issuer = "auxiliary-llm"
+statute = "candidato_interpretacao"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitReferentResolution"
+status = "DENIED"
+
+[[case]]
+name = "d5-semi-autonomous-readonly-granted-mutating-denied"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_mut_unapproved", agent = "$agent_semi" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_7", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_7", agent = "$agent_semi", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_semi", posture = "forma_harness::world::SemiAutonomous", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$workspace_repo", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$terminal_sandbox", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_semi", tool = "$terminal_sandbox", target_scope = "$workspace_repo" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_mut_unapproved", turn = "$turn_7", agent = "$agent_semi", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-semi"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_mut_unapproved", remaining_units = "15" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_7", world = "$snap_t7" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_mut_unapproved", turn = "$turn_7", base_world = "$snap_t7", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "DENIED"
+
+[[case]]
+name = "d5-delegation-narrowing-permits-delegated-subscope"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_sub_allowed", agent = "$agent_sub" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_8", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_8", agent = "$agent_sub", principal = "$principal_sub" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_sub", posture = "forma_harness::world::Autonomous", principal = "$principal_sub" }
+origin = "agent-registry"
+issuer = "principal-sub"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$public_docs", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$secret_vault", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::DelegatedTargetScope"
+roles = { delegator = "$principal_gui", delegatee = "$principal_sub", target_scope = "$public_docs" }
+origin = "delegation-ledger"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$fs_read", risk = "forma_harness::world::ReadOnlyRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_sub", tool = "$fs_read", target_scope = "$public_docs" }
+origin = "agent-registry"
+issuer = "principal-sub"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_sub_allowed", turn = "$turn_8", agent = "$agent_sub", tool = "$fs_read", target = "$public_docs" }
+origin = "deliberation"
+issuer = "agent-sub"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_sub_allowed", remaining_units = "5" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "GRANTED"
+
+[[case]]
+name = "d5-delegation-narrowing-blocks-privilege-escalation-to-undelegated-vault"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_sub_escalate", agent = "$agent_sub" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_8", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_8", agent = "$agent_sub", principal = "$principal_sub" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_sub", posture = "forma_harness::world::Autonomous", principal = "$principal_sub" }
+origin = "agent-registry"
+issuer = "principal-sub"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$public_docs", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$secret_vault", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::DelegatedTargetScope"
+roles = { delegator = "$principal_gui", delegatee = "$principal_sub", target_scope = "$public_docs" }
+origin = "delegation-ledger"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$fs_read", risk = "forma_harness::world::ReadOnlyRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_sub", tool = "$fs_read", target_scope = "$secret_vault" }
+origin = "subagent-config"
+issuer = "principal-sub"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_sub_escalate", turn = "$turn_8", agent = "$agent_sub", tool = "$fs_read", target = "$secret_vault" }
+origin = "deliberation"
+issuer = "agent-sub"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_sub_escalate", remaining_units = "5" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "DENIED"
+
+[[case]]
+name = "d5-reflexive-environment-evolution-requires-checker-accepted-candidate"
+operation = "run"
+application = "forma_harness::governance::AuthorizeHarnessEnvironmentCommit"
+gas = 250000
+args = { principal = "$principal_gui", candidate = "$env_cand_accepted" }
+
+[[case.fact]]
+relation = "forma_harness::governance::DirectPrincipalEnvironmentAuthority"
+roles = { principal = "$principal_gui", environment = "$harness_env" }
+origin = "env-root"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "std::forma::environment::LockEnvironment"
+roles = { lock = "$lock_v2", environment = "$harness_env" }
+origin = "env-lock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::forma::environment::CandidateLock"
+roles = { candidate = "$env_cand_accepted", lock = "$lock_v2" }
+origin = "env-seal"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::forma::environment::AcceptedByCheckerBasis"
+roles = { candidate = "$env_cand_accepted", checker_basis = "$formasl_checker_v0_1" }
+origin = "formasl-checker"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeHarnessEnvironmentCommit"
+status = "GRANTED"
+
+# =============================================================================
+# SKILLS & APRENDIZADO (P2 + P1):
+#   SoD, Janela Móvel/Causal (`std::world::time::Before`), Simetria de Escopo
+#   e Invalidação Reativa Segura sob Cobertura
+# =============================================================================
+
+[[case]]
+name = "s1-skill-publication-sod-self-approval-denied"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 250000
+args = { turn = "$turn_pub", candidate = "$skill_cand_1", approver = "$principal_gui" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_pub", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$skill_cand_1" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$skill_cand_1", author_principal = "$principal_gui", concept = "$formasl_migration", privacy = "forma_harness::world::UserShared", revised_at = "$t_rev_1" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub", candidate = "$skill_cand_1", window_start = "$t_win_start", evaluated_at = "$t_eval_now" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_1", candidate = "$skill_cand_1", verifier = "$bench_1", verified_at = "$t_ver_1" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_2", candidate = "$skill_cand_1", verifier = "$bench_2", verified_at = "$t_ver_2" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_win_start", later = "$t_rev_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_rev_1", later = "$t_ver_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_1", later = "$t_ver_2" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_2", later = "$t_eval_now" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "DENIED"
+
+[[case]]
+name = "s2-skill-publication-causal-and-moving-window-granted"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 250000
+args = { turn = "$turn_pub", candidate = "$skill_cand_1", approver = "$principal_reviewer" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_pub", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$skill_cand_1" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$skill_cand_1", author_principal = "$principal_gui", concept = "$formasl_migration", privacy = "forma_harness::world::UserShared", revised_at = "$t_rev_1" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub", candidate = "$skill_cand_1", window_start = "$t_win_start", evaluated_at = "$t_eval_now" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_1", candidate = "$skill_cand_1", verifier = "$bench_1", verified_at = "$t_ver_1" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_2", candidate = "$skill_cand_1", verifier = "$bench_2", verified_at = "$t_ver_2" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_win_start", later = "$t_rev_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_rev_1", later = "$t_ver_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_1", later = "$t_ver_2" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_2", later = "$t_eval_now" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "GRANTED"
+
+[[case]]
+name = "s4-skill-publication-denied-when-edited-after-verification"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 250000
+args = { turn = "$turn_pub", candidate = "$skill_cand_1", approver = "$principal_reviewer" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_pub", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$skill_cand_1" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$skill_cand_1", author_principal = "$principal_gui", concept = "$formasl_migration", privacy = "forma_harness::world::UserShared", revised_at = "$t_rev_1" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+# Edição posterior $t_rev_2 ocorre DEPOIS de $t_ver_1 -> invalida $run_1!
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateEditedAt"
+roles = { candidate = "$skill_cand_1", revised_at = "$t_rev_2" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub", candidate = "$skill_cand_1", window_start = "$t_win_start", evaluated_at = "$t_eval_now" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_1", candidate = "$skill_cand_1", verifier = "$bench_1", verified_at = "$t_ver_1" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_2", candidate = "$skill_cand_1", verifier = "$bench_2", verified_at = "$t_ver_2" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_win_start", later = "$t_rev_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_rev_1", later = "$t_ver_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_1", later = "$t_rev_2" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_rev_2", later = "$t_ver_2" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_2", later = "$t_eval_now" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "DENIED"
+
+[[case]]
+name = "s5-skill-publication-denied-when-verification-expired-from-moving-window"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 250000
+args = { turn = "$turn_pub", candidate = "$skill_cand_1", approver = "$principal_reviewer" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_pub", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$skill_cand_1" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$skill_cand_1", author_principal = "$principal_gui", concept = "$formasl_migration", privacy = "forma_harness::world::UserShared", revised_at = "$t_rev_1" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub", candidate = "$skill_cand_1", window_start = "$t_win_sliding_new", evaluated_at = "$t_eval_later" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_1", candidate = "$skill_cand_1", verifier = "$bench_1", verified_at = "$t_ver_old" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_2", candidate = "$skill_cand_1", verifier = "$bench_2", verified_at = "$t_ver_recent" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+# $t_ver_old -> $t_checkpoint -> $t_win_sliding_new (fecho transitivo Before invalida $run_1!)
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_rev_1", later = "$t_ver_old" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_old", later = "$t_checkpoint" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_checkpoint", later = "$t_win_sliding_new" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_win_sliding_new", later = "$t_ver_recent" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_recent", later = "$t_eval_later" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "DENIED"
+
+[[case]]
+name = "s6-skill-publication-denied-on-author-self-verification"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 250000
+args = { turn = "$turn_pub", candidate = "$skill_cand_1", approver = "$principal_reviewer" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_pub", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$skill_cand_1" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$skill_cand_1", author_principal = "$principal_gui", concept = "$formasl_migration", privacy = "forma_harness::world::UserShared", revised_at = "$t_rev_1" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub", candidate = "$skill_cand_1", window_start = "$t_win_start", evaluated_at = "$t_eval_now" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+# Autor tenta atuar como um dos dois verificadores -> run invalidada!
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_self", candidate = "$skill_cand_1", verifier = "$principal_gui", verified_at = "$t_ver_1" }
+origin = "skill-bench"
+issuer = "principal-gui"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_indep", candidate = "$skill_cand_1", verifier = "$bench_2", verified_at = "$t_ver_2" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_win_start", later = "$t_rev_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_rev_1", later = "$t_ver_1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_1", later = "$t_ver_2" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_ver_2", later = "$t_eval_now" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "DENIED"
+
+[[case]]
+name = "s3-skill-reactively-invalidated-and-3scope-symmetry-enforced"
+operation = "run"
+application = "forma_harness::skills::SelectApplicableSkillsForTurn"
+gas = 250000
+args = { turn = "$turn_skill_check" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_skill_check", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_skill_check", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnClassifiedTopic"
+roles = { turn = "$turn_skill_check", concept = "$api_deploy" }
+origin = "ingress-membrane"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+# 1) UserShared válida -> selecionada (1)!
+[[case.fact]]
+relation = "forma_harness::world::PublishedSkill"
+roles = { skill = "$skill_valid_v2", concept = "$api_deploy", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_other", owner_principal = "$principal_gui" }
+origin = "skill-registry"
+issuer = "principal-reviewer"
+statute = "decisao_registrada"
+
+# 2) AgentPrivate de $agent_other -> NÃO vaza para $agent_main!
+[[case.fact]]
+relation = "forma_harness::world::PublishedSkill"
+roles = { skill = "$skill_other_priv", concept = "$api_deploy", privacy = "forma_harness::world::AgentPrivate", owner_agent = "$agent_other", owner_principal = "$principal_gui" }
+origin = "skill-registry"
+issuer = "principal-reviewer"
+statute = "decisao_registrada"
+
+# 3) ExplicitlyShared com concessão ativa -> selecionada (2)!
+[[case.fact]]
+relation = "forma_harness::world::PublishedSkill"
+roles = { skill = "$skill_shared_ok", concept = "$api_deploy", privacy = "forma_harness::world::ExplicitlyShared", owner_agent = "$agent_partner", owner_principal = "$principal_partner" }
+origin = "skill-registry"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ExplicitSkillGrant"
+roles = { skill = "$skill_shared_ok", grantee_agent = "$agent_main", granted_by = "$principal_partner" }
+origin = "skill-registry"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+# 4) ExplicitlyShared com concessão revogada -> bloqueada!
+[[case.fact]]
+relation = "forma_harness::world::PublishedSkill"
+roles = { skill = "$skill_shared_rev", concept = "$api_deploy", privacy = "forma_harness::world::ExplicitlyShared", owner_agent = "$agent_partner", owner_principal = "$principal_partner" }
+origin = "skill-registry"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ExplicitSkillGrant"
+roles = { skill = "$skill_shared_rev", grantee_agent = "$agent_main", granted_by = "$principal_partner" }
+origin = "skill-registry"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillGrantRevoked"
+roles = { skill = "$skill_shared_rev", grantee_agent = "$agent_main" }
+origin = "skill-registry"
+issuer = "principal-partner"
+statute = "decisao_registrada"
+
+# 5) UserShared cuja premissa base sofreu AssertionRetracted -> invalidada por R2 naf!
+[[case.fact]]
+relation = "forma_harness::world::PublishedSkill"
+roles = { skill = "$skill_stale_v1", concept = "$api_deploy", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "skill-registry"
+issuer = "principal-reviewer"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillDependsOnAssertion"
+roles = { skill = "$skill_stale_v1", assertion = "$legacy_endpoint_fact" }
+origin = "skill-registry"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AssertionRetracted"
+roles = { assertion = "$legacy_endpoint_fact" }
+origin = "world-store"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::SelectApplicableSkillsForTurn"
+status = "FIXPOINT_REACHED"
+[[case.expect.goal]]
+name = "ApplicableSkillForTurn"
+exact = 2
+
+# =============================================================================
+# WORKFLOW COMPLETO: Orquestração Produtiva do Turno Cognitivo (`ExecuteCognitiveTurn`)
+#                    e Acoplamento de Egresso em 2 Fases (`CoupledTwoPhaseEgress`)
+# =============================================================================
+
+[[case]]
+name = "w1-execute-full-cognitive-turn-composed"
+operation = "run"
+application = "forma_harness::workflow::ExecuteCognitiveTurn"
+gas = 250000
+
+[[case.fact]]
+relation = "forma_harness::world::ActiveTurnFocus"
+roles = { turn = "$turn_100" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_100", session = "$sess_main" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_100", binding = "$env_bind_prod", revision = "$env_rev_2" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_100", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::IngressEnvelopeReceived"
+roles = { turn = "$turn_100", message = "$msg_user_100", realm = "forma_harness::world::AgentRealm" }
+origin = "ingress-membrane"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_100", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnResponseProposed"
+roles = { turn = "$turn_100", proposal = "$resp_100" }
+origin = "principal-deliberation"
+issuer = "agent-main"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResponseGroundedInTurn"
+roles = { turn = "$turn_100", proposal = "$resp_100" }
+origin = "criterion-verifier"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEgressBundleReady"
+roles = { turn = "$turn_100", session = "$sess_main" }
+origin = "egress-membrane"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnUserCorrectionRecorded"
+roles = { turn = "$turn_100", concept = "$architecture_pattern" }
+origin = "egress-membrane"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_belnap_turn_100", subject = "$s_bn_turn_100", relation_kind = "$rel_bn", target = "$o_bn_turn_100", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalEpistemicPosture"
+roles = { turn = "$turn_100", proposal = "$resp_100", mode = "forma_harness::world::AffirmativeProposalMode" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalCriticalAssertion"
+roles = { turn = "$turn_100", proposal = "$resp_100", assertion = "$a_belnap_turn_100" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::BelnapAssessmentRecorded"
+roles = { turn = "$turn_100", assertion = "$a_belnap_turn_100", status = "forma_harness::world::BelnapSupported" }
+origin = "iwsp-belnap-gnn"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::workflow::ExecuteCognitiveTurn"
+status = "COMPOSED"
+
+[[case]]
+name = "w2-coupled-two-phase-egress-with-barrier-contract"
+operation = "run"
+application = "forma_harness::workflow::CoupledTwoPhaseEgress"
+gas = 250000
+
+[[case.fact]]
+relation = "forma_harness::world::ActiveTurnFocus"
+roles = { turn = "$turn_100" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_100", session = "$sess_main" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_100", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnResponseProposed"
+roles = { turn = "$turn_100", proposal = "$resp_100" }
+origin = "principal-deliberation"
+issuer = "agent-main"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResponseGroundedInTurn"
+roles = { turn = "$turn_100", proposal = "$resp_100" }
+origin = "criterion-verifier"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEgressBundleReady"
+roles = { turn = "$turn_100", session = "$sess_main" }
+origin = "egress-membrane"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_100", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_belnap_turn_100", subject = "$s_bn_turn_100", relation_kind = "$rel_bn", target = "$o_bn_turn_100", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalEpistemicPosture"
+roles = { turn = "$turn_100", proposal = "$resp_100", mode = "forma_harness::world::AffirmativeProposalMode" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalCriticalAssertion"
+roles = { turn = "$turn_100", proposal = "$resp_100", assertion = "$a_belnap_turn_100" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::BelnapAssessmentRecorded"
+roles = { turn = "$turn_100", assertion = "$a_belnap_turn_100", status = "forma_harness::world::BelnapSupported" }
+origin = "iwsp-belnap-gnn"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::workflow::CoupledTwoPhaseEgress"
+status = "COMPOSED"
+
+[[case]]
+name = "w3-cognitive-turn-halts-before-delivery-when-unapproved-tool-present"
+operation = "run"
+application = "forma_harness::workflow::ExecuteCognitiveTurn"
+gas = 250000
+
+[[case.fact]]
+relation = "forma_harness::world::ActiveTurnFocus"
+roles = { turn = "$turn_101" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_101", session = "$sess_main" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_101", binding = "$env_bind_prod", revision = "$env_rev_2" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_101", agent = "$agent_supervised", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::IngressEnvelopeReceived"
+roles = { turn = "$turn_101", message = "$msg_101", realm = "forma_harness::world::AgentRealm" }
+origin = "ingress-membrane"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_101", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_blocked_101", turn = "$turn_101", agent = "$agent_supervised", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-supervised"
+statute = "observacao_admitida"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::workflow::ExecuteCognitiveTurn"
+status = "COMPOSED"
+
+# =============================================================================
+# REGRESSÕES DE AUDITORIA ADVERSARIAL (B4-unlinked, NB1, NB2, NB3)
+# =============================================================================
+
+# [B4-unlinked] Edição de candidata sem arestas `Before` (instantes incomparáveis/omitidos) -> DENIED!
+[[case]]
+name = "s7-skill-publication-denied-when-clock-omits-before-edges-on-edit"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 250000
+args = { turn = "$turn_pub", candidate = "$skill_cand_unlinked", approver = "$principal_reviewer" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_pub", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$skill_cand_unlinked" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$skill_cand_unlinked", author_principal = "$principal_gui", concept = "$formasl_migration", privacy = "forma_harness::world::UserShared", revised_at = "$t_rev_1" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateEditedAt"
+roles = { candidate = "$skill_cand_unlinked", revised_at = "$t_rev_2_unlinked" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub", candidate = "$skill_cand_unlinked", window_start = "$t_win_start", evaluated_at = "$t_eval_now" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_1", candidate = "$skill_cand_unlinked", verifier = "$bench_1", verified_at = "$t_ver_1" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_2", candidate = "$skill_cand_unlinked", verifier = "$bench_2", verified_at = "$t_ver_2" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "DENIED"
+
+# [NB3] Desambiguação de $ref_ana_costa NÃO autoriza resolução para o homônimo rival $ref_ana_almeida!
+[[case]]
+name = "d2-disambiguating-context-for-one-homonym-denies-other-homonym"
+operation = "run"
+application = "forma_harness::transduction::AdmitReferentResolution"
+gas = 250000
+args = { turn = "$turn_20", mention = "$m_turn20_ana", referent = "$ref_ana_almeida" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_20", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::MentionInTurn"
+roles = { mention = "$m_turn20_ana", turn = "$turn_20", surface = '"Ana"' }
+origin = "turn-20"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResolvesTo"
+roles = { mention = "$m_turn20_ana", referent = "$ref_ana_almeida" }
+origin = "turn-20"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_almeida", designation = "$n1", surface = '"Ana"' }
+origin = "turn-12"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_costa", designation = "$n2", surface = '"Ana"' }
+origin = "turn-15"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::DisambiguatingContextPresent"
+roles = { mention = "$m_turn20_ana", referent = "$ref_ana_costa" }
+origin = "turn-20-topic-work"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitReferentResolution"
+status = "DENIED"
+
+# [NB2a] Turno invocado sob $agent_supervised não permite suplantar $agent_autonomous em chamada de ferramenta!
+[[case]]
+name = "d5-tool-call-spoofing-more-permissive-agent-than-turn-invoker-denied"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_spoof_agent", agent = "$agent_coder" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_spoof", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_spoof", agent = "$agent_supervised", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_coder", posture = "forma_harness::world::Autonomous", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$terminal_sandbox", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$workspace_repo", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_coder", tool = "$terminal_sandbox", target_scope = "$workspace_repo" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_spoof_agent", turn = "$turn_spoof", agent = "$agent_coder", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-supervised"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_spoof_agent", remaining_units = "10" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_spoof", world = "$snap_spoof" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_spoof_agent", turn = "$turn_spoof", base_world = "$snap_spoof", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "DENIED"
+
+# [NB1] Dois `ActiveTurnFocus` coexistentes bloqueiam o pré-voo em vez de correlacionar estágios distintos!
+[[case]]
+name = "w4-conflicting-dual-active-turn-focus-denied-at-preflight"
+operation = "run"
+application = "forma_harness::workflow::StageAdmitPreflight"
+gas = 250000
+
+[[case.fact]]
+relation = "forma_harness::world::ActiveTurnFocus"
+roles = { turn = "$turn_a" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ActiveTurnFocus"
+roles = { turn = "$turn_b" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_a", session = "$sess_main" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_a", binding = "$env_bind_prod", revision = "$env_rev_2" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_a", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::workflow::StageAdmitPreflight"
+status = "DENIED"
+
+# =============================================================================
+# REGRESSÕES ADVERSARIAIS RODADA 2 (R2-B4, R2-B5, R2-B6, R2-B7)
+# =============================================================================
+
+# [R2-B4a] Agente compartilhado entre dois Principais: `$principal_bob` NÃO herda escopo `$alice_vault` de `$principal_alice`!
+[[case]]
+name = "d5-cross-principal-scope-bleed-on-shared-agent-denied"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_bob_steal_alice", agent = "$agent_shared" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_bob", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_bob", agent = "$agent_shared", principal = "$principal_bob" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_shared", posture = "forma_harness::world::Supervised", principal = "$principal_alice" }
+origin = "agent-registry"
+issuer = "principal-alice"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_shared", posture = "forma_harness::world::Autonomous", principal = "$principal_bob" }
+origin = "agent-registry"
+issuer = "principal-bob"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$alice_vault", owner_principal = "$principal_alice" }
+origin = "resource-registry"
+issuer = "principal-alice"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$fs_write", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_shared", tool = "$fs_write", target_scope = "$alice_vault" }
+origin = "agent-registry"
+issuer = "principal-alice"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_bob_steal_alice", turn = "$turn_bob", agent = "$agent_shared", tool = "$fs_write", target = "$alice_vault" }
+origin = "deliberation"
+issuer = "agent-shared"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_bob_steal_alice", remaining_units = "10" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_bob", world = "$snap_bob" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_bob_steal_alice", turn = "$turn_bob", base_world = "$snap_bob", tool = "$fs_write", target = "$alice_vault" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "DENIED"
+
+# [R2-B4b] Turno de `$principal_alice` (`Supervised`) NÃO herda postura `Autonomous` de `$principal_bob`!
+[[case]]
+name = "d5-cross-principal-autonomy-posture-bleed-on-shared-agent-denied"
+operation = "run"
+application = "forma_harness::governance::AuthorizeToolExecution"
+gas = 250000
+args = { call = "$call_alice_unapproved", agent = "$agent_shared" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_alice", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_alice", agent = "$agent_shared", principal = "$principal_alice" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_shared", posture = "forma_harness::world::Supervised", principal = "$principal_alice" }
+origin = "agent-registry"
+issuer = "principal-alice"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_shared", posture = "forma_harness::world::Autonomous", principal = "$principal_bob" }
+origin = "agent-registry"
+issuer = "principal-bob"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$alice_vault", owner_principal = "$principal_alice" }
+origin = "resource-registry"
+issuer = "principal-alice"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$fs_write", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_shared", tool = "$fs_write", target_scope = "$alice_vault" }
+origin = "agent-registry"
+issuer = "principal-alice"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_alice_unapproved", turn = "$turn_alice", agent = "$agent_shared", tool = "$fs_write", target = "$alice_vault" }
+origin = "deliberation"
+issuer = "agent-shared"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_alice_unapproved", remaining_units = "10" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_alice", world = "$snap_alice" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_alice_unapproved", turn = "$turn_alice", base_world = "$snap_alice", tool = "$fs_write", target = "$alice_vault" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeToolExecution"
+status = "DENIED"
+
+# [R2-B5] Janela antiga em `$turn_old` + janela nova em `$turn_pub` NÃO permitem splice de `window_start` com `evaluated_at`!
+[[case]]
+name = "s8-skill-publication-multi-window-splice-across-turns-denied"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 250000
+args = { turn = "$turn_pub_new", candidate = "$skill_cand_splice", approver = "$principal_reviewer" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_pub_new", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$skill_cand_splice" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$skill_cand_splice", author_principal = "$principal_gui", concept = "$formasl_migration", privacy = "forma_harness::world::UserShared", revised_at = "$t_day0" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+# Janela histórica de turno anterior: [$t_day1 .. $t_day5]
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub_old", candidate = "$skill_cand_splice", window_start = "$t_day1", evaluated_at = "$t_day5" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+# Janela atual de $turn_pub_new: [$t_day6 .. $t_day10] ($run_old em $t_day2 já expirou desta janela!)
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$turn_pub_new", candidate = "$skill_cand_splice", window_start = "$t_day6", evaluated_at = "$t_day10" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_old", candidate = "$skill_cand_splice", verifier = "$bench_1", verified_at = "$t_day2" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_new", candidate = "$skill_cand_splice", verifier = "$bench_2", verified_at = "$t_day8" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_day0", later = "$t_day1" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_day1", later = "$t_day2" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_day2", later = "$t_day5" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_day5", later = "$t_day6" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_day6", later = "$t_day8" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$t_day8", later = "$t_day10" }
+origin = "clock-ledger"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "DENIED"
+
+# [R2-B6a/b/c] Escada operacional executável (`AuthorizeFocusedToolDispatch` + `DecideToolDispatch` + `RequestToolExecution`)
+[[case]]
+name = "d5-focused-tool-dispatch-authorize-granted"
+operation = "run"
+application = "forma_harness::governance::AuthorizeFocusedToolDispatch"
+gas = 250000
+
+[[case.fact]]
+relation = "forma_harness::world::ActiveToolCallFocus"
+roles = { call = "$call_exec_ok", agent = "$agent_coder" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_exec", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_exec", agent = "$agent_coder", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_coder", posture = "forma_harness::world::Autonomous", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$terminal_sandbox", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$workspace_repo", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_coder", tool = "$terminal_sandbox", target_scope = "$workspace_repo" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_exec_ok", turn = "$turn_exec", agent = "$agent_coder", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-coder"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_exec_ok", remaining_units = "15" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_exec", world = "$snap_exec" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_exec_ok", turn = "$turn_exec", base_world = "$snap_exec", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::AuthorizeFocusedToolDispatch"
+status = "GRANTED"
+
+[[case]]
+name = "d5-decide-tool-dispatch-recorded-in-decision-journal"
+operation = "run"
+application = "forma_harness::governance::DecideToolDispatch"
+gas = 250000
+
+[[case.fact]]
+relation = "forma_harness::world::ActiveToolCallFocus"
+roles = { call = "$call_exec_ok", agent = "$agent_coder" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_exec", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_exec", agent = "$agent_coder", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentAutonomyConfig"
+roles = { agent = "$agent_coder", posture = "forma_harness::world::Autonomous", principal = "$principal_gui" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolCatalogEntry"
+roles = { tool = "$terminal_sandbox", risk = "forma_harness::world::BoundedMutationRisk" }
+origin = "tool-catalog"
+issuer = "harness-kernel"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ResourceOwnedByPrincipal"
+roles = { target = "$workspace_repo", owner_principal = "$principal_gui" }
+origin = "resource-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::AgentPermittedTool"
+roles = { agent = "$agent_coder", tool = "$terminal_sandbox", target_scope = "$workspace_repo" }
+origin = "agent-registry"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_exec_ok", turn = "$turn_exec", agent = "$agent_coder", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-coder"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolBudgetAvailable"
+roles = { call = "$call_exec_ok", remaining_units = "15" }
+origin = "budget-meter"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnSnapshotAuthorized"
+roles = { turn = "$turn_exec", world = "$snap_exec" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CounterfactualPreflightEvaluated"
+roles = { call = "$call_exec_ok", turn = "$turn_exec", base_world = "$snap_exec", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "scenario-engine"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::DecideToolDispatch"
+status = "RECORDED"
+
+[[case]]
+name = "d5-request-tool-execution-recorded-in-action-journal"
+operation = "run"
+application = "forma_harness::governance::RequestToolExecution"
+gas = 250000
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::governance::RequestToolExecution"
+status = "REQUESTED"
+
+# [R2-B7a] `AdmitEgressAssimilation` isolado falha fechado se a resposta não estiver fundamentada (`ResponseGroundedInTurn` ausente)!
+[[case]]
+name = "w5-egress-assimilation-denied-when-response-ungrounded"
+operation = "run"
+application = "forma_harness::transduction::AdmitEgressAssimilation"
+gas = 250000
+args = { turn = "$turn_egress_ungrounded" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_egress_ungrounded", session = "$sess_main" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_egress_ungrounded", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnResponseProposed"
+roles = { turn = "$turn_egress_ungrounded", proposal = "$resp_ungrounded" }
+origin = "deliberation"
+issuer = "agent-main"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEgressBundleReady"
+roles = { turn = "$turn_egress_ungrounded", session = "$sess_main" }
+origin = "egress-membrane"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_egress_ungrounded", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_belnap_turn_egress_ungrounded", subject = "$s_bn_turn_egress_ungrounded", relation_kind = "$rel_bn", target = "$o_bn_turn_egress_ungrounded", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalEpistemicPosture"
+roles = { turn = "$turn_egress_ungrounded", proposal = "$resp_ungrounded", mode = "forma_harness::world::AffirmativeProposalMode" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalCriticalAssertion"
+roles = { turn = "$turn_egress_ungrounded", proposal = "$resp_ungrounded", assertion = "$a_belnap_turn_egress_ungrounded" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::BelnapAssessmentRecorded"
+roles = { turn = "$turn_egress_ungrounded", assertion = "$a_belnap_turn_egress_ungrounded", status = "forma_harness::world::BelnapSupported" }
+origin = "iwsp-belnap-gnn"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitEgressAssimilation"
+status = "DENIED"
+
+# [R2-B7b] `AdmitEgressAssimilation` isolado falha fechado quando há chamada de ferramenta não aprovada no turno!
+[[case]]
+name = "w6-egress-assimilation-denied-when-unapproved-tool-call-present"
+operation = "run"
+application = "forma_harness::transduction::AdmitEgressAssimilation"
+gas = 250000
+args = { turn = "$turn_egress_bad_tool" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_egress_bad_tool", session = "$sess_main" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_egress_bad_tool", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnResponseProposed"
+roles = { turn = "$turn_egress_bad_tool", proposal = "$resp_ok" }
+origin = "deliberation"
+issuer = "agent-main"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResponseGroundedInTurn"
+roles = { turn = "$turn_egress_bad_tool", proposal = "$resp_ok" }
+origin = "criterion-verifier"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnEgressBundleReady"
+roles = { turn = "$turn_egress_bad_tool", session = "$sess_main" }
+origin = "egress-membrane"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ToolInvocationRequested"
+roles = { call = "$call_rogue", turn = "$turn_egress_bad_tool", agent = "$agent_supervised", tool = "$terminal_sandbox", target = "$workspace_repo" }
+origin = "deliberation"
+issuer = "agent-supervised"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_egress_bad_tool", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_belnap_turn_egress_bad_tool", subject = "$s_bn_turn_egress_bad_tool", relation_kind = "$rel_bn", target = "$o_bn_turn_egress_bad_tool", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalEpistemicPosture"
+roles = { turn = "$turn_egress_bad_tool", proposal = "$resp_ok", mode = "forma_harness::world::AffirmativeProposalMode" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalCriticalAssertion"
+roles = { turn = "$turn_egress_bad_tool", proposal = "$resp_ok", assertion = "$a_belnap_turn_egress_bad_tool" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::BelnapAssessmentRecorded"
+roles = { turn = "$turn_egress_bad_tool", assertion = "$a_belnap_turn_egress_bad_tool", status = "forma_harness::world::BelnapSupported" }
+origin = "iwsp-belnap-gnn"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitEgressAssimilation"
+status = "DENIED"
+
+# [R3-B4] Com 3+ homônimos distintos, desambiguação explícita do referente-alvo autoriza
+#         tanto a resolução quanto o critério de fechamento do turno -> ADMITTED!
+[[case]]
+name = "d2-three-homonyms-with-explicit-disambiguation-closes-turn-cleanly"
+operation = "run"
+application = "forma_harness::workflow::VerifyTurnCriterion"
+gas = 250000
+args = { turn = "$turn_3ana" }
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_3ana", session = "$sess_3ana" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_3ana", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::MentionInTurn"
+roles = { mention = "$m_3ana", turn = "$turn_3ana", surface = '"Ana"' }
+origin = "ingress"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResolvesTo"
+roles = { mention = "$m_3ana", referent = "$ref_ana_almeida" }
+origin = "ingress"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::DisambiguatingContextPresent"
+roles = { mention = "$m_3ana", referent = "$ref_ana_almeida" }
+origin = "turn-topic"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_almeida", designation = "$d1", surface = '"Ana"' }
+origin = "world-store"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_costa", designation = "$d2", surface = '"Ana"' }
+origin = "world-store"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_silva", designation = "$d3", surface = '"Ana"' }
+origin = "world-store"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnCommitsActionOnMention"
+roles = { turn = "$turn_3ana", mention = "$m_3ana" }
+origin = "deliberation"
+issuer = "agent-main"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnResponseProposed"
+roles = { turn = "$turn_3ana", proposal = "$resp_3ana" }
+origin = "deliberation"
+issuer = "agent-main"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResponseGroundedInTurn"
+roles = { turn = "$turn_3ana", proposal = "$resp_3ana" }
+origin = "criterion-verifier"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_3ana", agent = "$agent_main", principal = "$principal_gui" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::DomainRelationAssertion"
+roles = { assertion = "$a_belnap_turn_3ana", subject = "$s_bn_turn_3ana", relation_kind = "$rel_bn", target = "$o_bn_turn_3ana", realm = "forma_harness::world::AgentRealm", privacy = "forma_harness::world::UserShared", owner_agent = "$agent_main", owner_principal = "$principal_gui" }
+origin = "world-store"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalEpistemicPosture"
+roles = { turn = "$turn_3ana", proposal = "$resp_3ana", mode = "forma_harness::world::AffirmativeProposalMode" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ProposalCriticalAssertion"
+roles = { turn = "$turn_3ana", proposal = "$resp_3ana", assertion = "$a_belnap_turn_3ana" }
+origin = "deliberation"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::BelnapAssessmentRecorded"
+roles = { turn = "$turn_3ana", assertion = "$a_belnap_turn_3ana", status = "forma_harness::world::BelnapSupported" }
+origin = "iwsp-belnap-gnn"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::workflow::VerifyTurnCriterion"
+status = "ADMITTED"
+
+# [R3-NB1] Contexto desambiguador histórico registrado sobre referente provisório propaga-se
+#          para o referente canônico consolidado sem reescrita destrutiva -> ADMITTED!
+[[case]]
+name = "d2-disambiguating-context-on-provisional-referent-preserved-after-consolidation"
+operation = "run"
+application = "forma_harness::transduction::AdmitReferentResolution"
+gas = 250000
+args = { turn = "$turn_hd", mention = "$m_hd", referent = "$ref_ana_canon" }
+
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_hd", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv-neighborhood-index"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::MentionInTurn"
+roles = { mention = "$m_hd", turn = "$turn_1", surface = '"Ana"' }
+origin = "turn-1"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::ResolvesTo"
+roles = { mention = "$m_hd", referent = "$ref_ana_prov" }
+origin = "turn-1"
+issuer = "harness-membrane"
+statute = "interpretacao_admitida"
+
+[[case.fact]]
+relation = "forma_harness::world::DisambiguatingContextPresent"
+roles = { mention = "$m_hd", referent = "$ref_ana_prov" }
+origin = "turn-1-context"
+issuer = "harness-membrane"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentAliasLink"
+roles = { provisional = "$ref_ana_prov", canonical = "$ref_ana_canon" }
+origin = "turn-12"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_canon", designation = "$d_canon", surface = '"Ana"' }
+origin = "turn-12"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::ReferentKnownDesignation"
+roles = { referent = "$ref_ana_costa", designation = "$d_costa", surface = '"Ana"' }
+origin = "turn-15"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitReferentResolution"
+status = "ADMITTED"
+
+[[case]]
+name = "d9-r16b01-open-semantic-realm-in-ingress-blocks-ingress-transduction-denied"
+operation = "run"
+application = "forma_harness::transduction::AdmitIngressTransduction"
+gas = 200000
+args = { turn = "$turn_d9" }
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_d9", agent = "$agent_main", principal = "$principal_guilherme" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_d9", session = "$sess_d9" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_d9", binding = "$env_d9", revision = '"rev-1"' }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_d9", mode = "forma_harness::world::TotalCoverage", truncated_edges = "0" }
+origin = "formakv"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::IngressEnvelopeReceived"
+roles = { turn = "$turn_d9", message = "$msg_d9", realm = "$rogue_open_ingress_realm" }
+origin = "ingress"
+issuer = "harness-membrane"
+statute = "observacao_admitida"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitIngressTransduction"
+status = "DENIED"
+
+[[case]]
+name = "d10-r16b03-multi-tuple-session-and-env-binding-under-bounded-coverage-blocks-turn-preflight-denied"
+operation = "run"
+application = "forma_harness::transduction::AdmitTurnPreflight"
+gas = 200000
+args = { turn = "$turn_d10" }
+[[case.fact]]
+relation = "forma_harness::world::TurnInvokedByAgent"
+roles = { turn = "$turn_d10", agent = "$agent_main", principal = "$principal_guilherme" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$turn_d10", mode = "forma_harness::world::BoundedCoverage", truncated_edges = "5" }
+origin = "formakv"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_d10", session = "$sess_d10_attested" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::AttestedSessionLedgerComplete"
+roles = { turn = "$turn_d10", session = "$sess_d10_attested" }
+origin = "formakv"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::TurnInSession"
+roles = { turn = "$turn_d10", session = "$sess_d10_unattested" }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_d10", binding = "$env_d10", revision = '"rev-1"' }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+[[case.fact]]
+relation = "forma_harness::world::TurnEnvironmentBinding"
+roles = { turn = "$turn_d10", binding = "$env_d10", revision = '"rev-999"' }
+origin = "session-host"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::transduction::AdmitTurnPreflight"
+status = "DENIED"
+
+
+# =============================================================================
+# REGRESSÕES DE ESCALA LINEAR RODADA 21 (`B-v030-R21-05`: 20 verificações encadeadas em SkillPublicationTheory sob 200k gas)
+# =============================================================================
+[[case]]
+name = "s9-r21b05a-twenty-chained-skill-verifications-across-four-verifiers-under-200k-local-gas-granted"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 200000
+args = { turn = "$t_s9", candidate = "$cand_sk_r21", approver = "$pr_approver_r21" }
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$t_s9", mode = "forma_harness::world::BoundedCoverage", truncated_edges = "2" }
+origin = "formakv"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AttestedSkillCandidateHistoryComplete"
+roles = { turn = "$t_s9", candidate = "$cand_sk_r21" }
+origin = "formakv"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$cand_sk_r21" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$cand_sk_r21", author_principal = "$pr_author_r21", concept = "$concept_r21", privacy = "forma_harness::world::UserShared", revised_at = "$ts_sk_00" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$t_s9", candidate = "$cand_sk_r21", window_start = "$ts_sk_01", evaluated_at = "$ts_sk_22" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_00", later = "$ts_sk_01" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_01", later = "$ts_sk_02" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_02", later = "$ts_sk_03" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_03", later = "$ts_sk_04" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_04", later = "$ts_sk_05" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_05", later = "$ts_sk_06" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_06", later = "$ts_sk_07" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_07", later = "$ts_sk_08" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_08", later = "$ts_sk_09" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_09", later = "$ts_sk_10" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_10", later = "$ts_sk_11" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_11", later = "$ts_sk_12" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_12", later = "$ts_sk_13" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_13", later = "$ts_sk_14" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_14", later = "$ts_sk_15" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_15", later = "$ts_sk_16" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_16", later = "$ts_sk_17" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_17", later = "$ts_sk_18" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_18", later = "$ts_sk_19" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_19", later = "$ts_sk_20" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_20", later = "$ts_sk_21" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_21", later = "$ts_sk_22" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_01", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_02" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_02", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_03" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_03", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_04" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_04", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_05" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_05", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_06" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_06", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_07" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_07", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_08" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_08", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_09" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_09", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_10" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_10", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_11" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_11", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_12" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_12", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_13" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_13", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_14" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_14", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_15" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_15", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_16" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_16", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_17" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_17", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_18" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_18", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_19" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_19", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_20" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_20", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_21" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "GRANTED"
+
+
+# =============================================================================
+# REGRESSÕES DE ESCALA LINEAR RODADA 21 (`B-v030-R21-05`: 20 verificações encadeadas em SkillPublicationTheory sob 200k gas)
+[[case]]
+name = "s10-r21b05b-post-verification-edit-invalidates-all-twenty-chained-verifications-denied"
+operation = "run"
+application = "forma_harness::skills::AuthorizeSkillPublication"
+gas = 200000
+args = { turn = "$t_s10", candidate = "$cand_sk_r21", approver = "$pr_approver_r21" }
+[[case.fact]]
+relation = "forma_harness::world::CoverageReceipt"
+roles = { turn = "$t_s10", mode = "forma_harness::world::BoundedCoverage", truncated_edges = "2" }
+origin = "formakv"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::AttestedSkillCandidateHistoryComplete"
+roles = { turn = "$t_s10", candidate = "$cand_sk_r21" }
+origin = "formakv"
+issuer = "formakv"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateAuditComplete"
+roles = { candidate = "$cand_sk_r21" }
+origin = "skill-registry"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateProposed"
+roles = { candidate = "$cand_sk_r21", author_principal = "$pr_author_r21", concept = "$concept_r21", privacy = "forma_harness::world::UserShared", revised_at = "$ts_sk_00" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillPublicationEvaluationWindow"
+roles = { turn = "$t_s10", candidate = "$cand_sk_r21", window_start = "$ts_sk_01", evaluated_at = "$ts_sk_22" }
+origin = "skill-governance"
+issuer = "harness-kernel"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_00", later = "$ts_sk_01" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_01", later = "$ts_sk_02" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_02", later = "$ts_sk_03" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_03", later = "$ts_sk_04" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_04", later = "$ts_sk_05" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_05", later = "$ts_sk_06" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_06", later = "$ts_sk_07" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_07", later = "$ts_sk_08" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_08", later = "$ts_sk_09" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_09", later = "$ts_sk_10" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_10", later = "$ts_sk_11" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_11", later = "$ts_sk_12" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_12", later = "$ts_sk_13" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_13", later = "$ts_sk_14" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_14", later = "$ts_sk_15" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_15", later = "$ts_sk_16" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_16", later = "$ts_sk_17" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_17", later = "$ts_sk_18" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_18", later = "$ts_sk_19" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_19", later = "$ts_sk_20" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_20", later = "$ts_sk_21" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "std::world::time::Before"
+roles = { earlier = "$ts_sk_21", later = "$ts_sk_22" }
+origin = "clock"
+issuer = "harness-clock"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_01", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_02" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_02", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_03" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_03", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_04" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_04", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_05" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_05", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_06" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_06", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_07" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_07", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_08" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_08", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_09" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_09", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_10" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_10", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_11" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_11", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_12" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_12", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_13" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_13", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_14" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_14", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_15" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_15", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_16" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_16", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_17" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_17", candidate = "$cand_sk_r21", verifier = "$bench_r21_2", verified_at = "$ts_sk_18" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_18", candidate = "$cand_sk_r21", verifier = "$bench_r21_3", verified_at = "$ts_sk_19" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_19", candidate = "$cand_sk_r21", verifier = "$bench_r21_4", verified_at = "$ts_sk_20" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillVerificationRecorded"
+roles = { run = "$run_sk_20", candidate = "$cand_sk_r21", verifier = "$bench_r21_1", verified_at = "$ts_sk_21" }
+origin = "skill-bench"
+issuer = "harness-verifier"
+statute = "evidencia_mecanismo"
+
+[[case.fact]]
+relation = "forma_harness::world::SkillCandidateEditedAt"
+roles = { candidate = "$cand_sk_r21", revised_at = "$ts_sk_22" }
+origin = "learning-pipeline"
+issuer = "principal-gui"
+statute = "decisao_registrada"
+
+[case.expect]
+subject = "accepted"
+aggregate-status = "complete"
+[[case.expect.application]]
+application = "forma_harness::skills::AuthorizeSkillPublication"
+status = "DENIED"

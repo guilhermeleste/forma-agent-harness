@@ -1,0 +1,23 @@
+// Falseador Adversarial 2 (`REALIZATION_GROUP_CREATES_COUPLING`):
+// Tenta inventar no `.fsp` um acoplamento semântico não declarado em `.fsl` entre
+// `#preflight` e `#ingress`, violando a invariante de que `.fsp` realiza a semântica,
+// jamais a complementa ou cria acoplamentos de domínio ausentes.
+
+realization UnauthoredGroupCouplingAttempt {
+    stage forma_harness::workflow::ExecuteCognitiveTurn#preflight {
+        require session_barrier: forma_harness::world::SessionBarrierBackend
+        bind session_barrier to external "formakv://local/session-cas-barrier"
+    }
+
+    stage forma_harness::workflow::ExecuteCognitiveTurn#ingress {
+        require membrane_slot: forma_harness::world::AuxiliaryMembraneSlot
+        bind membrane_slot to external "membrane://local/ingress-transducer"
+    }
+
+    group InventedPreflightIngressCoupling {
+        member stage forma_harness::workflow::ExecuteCognitiveTurn#preflight
+        member stage forma_harness::workflow::ExecuteCognitiveTurn#ingress
+        require rogue_coupling: true
+        bind rogue_coupling to true
+    }
+}

@@ -1,0 +1,960 @@
+/// Forma Agent Harness — Triagem Determinística de Aprendizado, Governança de `Skill`
+/// com Prova Positiva de Ordem Temporal (`std::world::time::Before`), Janela Móvel Atômica
+/// por `(turn, candidate)` (`R2-B5`), Dupla Separação de Deveres (`SoD`), Simetria Completa
+/// de Escopo e Invalidação Reativa Segura em 2 Saltos sob `BoundedCoverage`
+/// (`forma_harness::skills`).
+module forma_harness::skills {
+    import std::world::classification
+    import std::world::security
+    import std::world::time
+    import forma_harness::world
+    import forma_harness::world {
+        HarnessWorldTheory,
+        SkillPublicationTheory,
+        SkillGovernanceBasis,
+        RevisionGovernanceBasis,
+        PrivacyScope,
+        AgentPrivate,
+        UserShared,
+        ExplicitlyShared,
+        Turn,
+        AgentProfile,
+        Skill,
+        SkillCandidate,
+        SkillVerificationRun,
+        ActiveTurnFocus,
+        TurnInvokedByAgent,
+        CoverageReceipt,
+        TurnCoverageComplete,
+        TurnCoverageBounded,
+        AttestedAssertionLifecycleComplete,
+        AttestedSkillSupportHorizonComplete,
+        AttestedSkillGrantHorizonComplete,
+        AttestedSkillCandidateHistoryComplete,
+        AssertionRetracted,
+        AssertionSuperseded,
+        SourceRevokedForAssertion,
+        TurnUserCorrectionRecorded,
+        TurnFailureSignatureRecorded,
+        TurnVerifiedNovelProcedure,
+        SkillCandidateProposed,
+        SkillCandidateEditedAt,
+        SkillVerificationRecorded,
+        SkillPublicationEvaluationWindow,
+        SkillCandidateAuditComplete,
+        PublishedSkill,
+        ExplicitSkillGrant,
+        SkillGrantRevoked,
+        SkillHasExample,
+        SkillDependsOnAssertion,
+        SkillExplicitlyRevoked,
+        TurnClassifiedTopic
+    }
+    import forma_harness::transduction {
+        EgressConflictingTurnInvocation
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Consequências Protegidas (`premise_origin : $consequence_only`)
+    // -------------------------------------------------------------------------
+    relation AnchoredSkillInstant {
+        role instant: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation TemporalPrecedes {
+        role earlier: std::world::time::Instant
+        role later: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation TemporalAtOrAfter {
+        role later: std::world::time::Instant
+        role earlier: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation CandidateRegistered {
+        role candidate: SkillCandidate
+        premise_origin : $consequence_only
+    }
+
+    relation ValidCandidatePrivacyCarrier {
+        role privacy: PrivacyScope
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingSkillCandidateRecord {
+        role candidate: SkillCandidate
+        premise_origin : $consequence_only
+    }
+
+    relation RecordedPublishedSkillKey {
+        role skill: Skill
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingPublishedSkillRecord {
+        role skill: Skill
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingExplicitSkillGrant {
+        role skill: Skill
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation CandidateAuthor {
+        role candidate: SkillCandidate
+        role author: std::world::security::Principal
+        premise_origin : $consequence_only
+    }
+
+    relation CandidateHistoryHorizonComplete {
+        role turn: Turn
+        role candidate: SkillCandidate
+        premise_origin : $consequence_only
+    }
+
+    relation CandidateRevisionAt {
+        role candidate: SkillCandidate
+        role revised_at: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingEvaluationWindow {
+        role turn: Turn
+        role candidate: SkillCandidate
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingVerificationRunIdentity {
+        role run: SkillVerificationRun
+        premise_origin : $consequence_only
+    }
+
+    relation TurnEvaluationWindowStart {
+        role turn: Turn
+        role candidate: SkillCandidate
+        role window_start: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation TurnEvaluationWindowEnd {
+        role turn: Turn
+        role candidate: SkillCandidate
+        role evaluated_at: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation VerificationInstant {
+        role run: SkillVerificationRun
+        role candidate: SkillCandidate
+        role verified_at: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation RunAfterTurnWindowStart {
+        role turn: Turn
+        role candidate: SkillCandidate
+        role run: SkillVerificationRun
+        premise_origin : $consequence_only
+    }
+
+    relation RunBeforeTurnWindowEnd {
+        role turn: Turn
+        role candidate: SkillCandidate
+        role run: SkillVerificationRun
+        premise_origin : $consequence_only
+    }
+
+    relation RunClearsCandidateRevision {
+        role run: SkillVerificationRun
+        role revised_at: std::world::time::Instant
+        premise_origin : $consequence_only
+    }
+
+    relation InvalidatedVerificationRun {
+        role run: SkillVerificationRun
+        premise_origin : $consequence_only
+    }
+
+    relation FreshValidSkillVerificationForTurn {
+        role turn: Turn
+        role candidate: SkillCandidate
+        role run: SkillVerificationRun
+        role verifier: std::world::security::Principal
+        premise_origin : $consequence_only
+    }
+
+    relation DistinctFreshVerifierForTurn {
+        role turn: Turn
+        role candidate: SkillCandidate
+        role verifier: std::world::security::Principal
+        premise_origin : $consequence_only
+    }
+
+    relation DistinctFreshVerifierQuorumForTurn {
+        role turn: Turn
+        role candidate: SkillCandidate
+        premise_origin : $consequence_only
+    }
+
+    relation RecurringFailureTopic {
+        role turn: Turn
+        role concept: std::world::classification::Concept
+        premise_origin : $consequence_only
+    }
+
+    relation TurnEligibleForLearning {
+        role turn: Turn
+        role concept: std::world::classification::Concept
+        premise_origin : $consequence_only
+    }
+
+    relation SkillSoDConflict {
+        role candidate: SkillCandidate
+        role approver: std::world::security::Principal
+        premise_origin : $consequence_only
+    }
+
+    relation SkillNegativeHorizonComplete {
+        role turn: Turn
+        role skill: Skill
+        premise_origin : $consequence_only
+    }
+
+    relation SkillGrantHorizonComplete {
+        role turn: Turn
+        role skill: Skill
+        role grantee_agent: AgentProfile
+        premise_origin : $consequence_only
+    }
+
+    relation SkillSupportInvalidatedForTurn {
+        role turn: Turn
+        role skill: Skill
+        premise_origin : $consequence_only
+    }
+
+    relation SkillEpistemicallyActiveForTurn {
+        role turn: Turn
+        role skill: Skill
+        premise_origin : $consequence_only
+    }
+
+    relation SkillScopeVisibleToTurn {
+        role turn: Turn
+        role skill: Skill
+        premise_origin : $consequence_only
+    }
+
+    relation ApplicableSkillForTurn {
+        role turn: Turn
+        role skill: Skill
+        role concept: std::world::classification::Concept
+        premise_origin : $consequence_only
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Prova Positiva de Ordem Temporal (`B4`), Janela Atômica por Turno (`R2-B5`),
+    //    Quórum Independente e Dupla Separação de Deveres (`SoD`)
+    // -------------------------------------------------------------------------
+    rule AnchorSkillInstantFromProposal using SkillPublicationTheory {
+        when SkillCandidateProposed(revised_at: ?rev)
+        where ?rev == ?rev
+        derive positive AnchoredSkillInstant(instant: ?rev)
+    }
+
+    rule AnchorSkillInstantFromEdit using SkillPublicationTheory {
+        when SkillCandidateEditedAt(revised_at: ?rev)
+        where ?rev == ?rev
+        derive positive AnchoredSkillInstant(instant: ?rev)
+    }
+
+    rule AnchorSkillInstantFromWindow using SkillPublicationTheory {
+        when SkillPublicationEvaluationWindow(window_start: ?ws, evaluated_at: ?ea)
+        where ?ws == ?ws
+        derive positive AnchoredSkillInstant(instant: ?ws)
+        derive positive AnchoredSkillInstant(instant: ?ea)
+    }
+
+    rule SkillTemporalForwardBase using SkillPublicationTheory {
+        when AnchoredSkillInstant(instant: ?a)
+        when std::world::time::Before(earlier: ?a, later: ?b)
+        derive positive TemporalPrecedes(earlier: ?a, later: ?b)
+    }
+
+    rule SkillTemporalForwardStep using SkillPublicationTheory {
+        when AnchoredSkillInstant(instant: ?a)
+        when TemporalPrecedes(earlier: ?a, later: ?mid)
+        when std::world::time::Before(earlier: ?mid, later: ?b)
+        derive positive TemporalPrecedes(earlier: ?a, later: ?b)
+    }
+
+    rule SkillTemporalBackwardBase using SkillPublicationTheory {
+        when AnchoredSkillInstant(instant: ?a)
+        when std::world::time::Before(earlier: ?b, later: ?a)
+        derive positive TemporalPrecedes(earlier: ?b, later: ?a)
+    }
+
+    rule SkillTemporalBackwardStep using SkillPublicationTheory {
+        when AnchoredSkillInstant(instant: ?a)
+        when TemporalPrecedes(earlier: ?mid, later: ?a)
+        when std::world::time::Before(earlier: ?b, later: ?mid)
+        derive positive TemporalPrecedes(earlier: ?b, later: ?a)
+    }
+
+    rule ProjectCandidateMeta using SkillPublicationTheory {
+        when SkillCandidateProposed(
+            candidate: ?cand,
+            author_principal: ?author,
+            concept: ?c,
+            privacy: ?priv,
+            revised_at: ?rev
+        )
+        where ?cand == ?cand
+        derive positive CandidateRegistered(candidate: ?cand)
+        derive positive CandidateAuthor(candidate: ?cand, author: ?author)
+        derive positive CandidateRevisionAt(candidate: ?cand, revised_at: ?rev)
+    }
+
+    rule CandidateRevisionFromEdit using SkillPublicationTheory {
+        when SkillCandidateEditedAt(candidate: ?cand, revised_at: ?rev)
+        where ?cand == ?cand
+        derive positive CandidateRevisionAt(candidate: ?cand, revised_at: ?rev)
+    }
+
+    rule DetectConflictingEvaluationWindowCount using SkillPublicationTheory {
+        when SkillPublicationEvaluationWindow(turn: ?t, candidate: ?cand)
+        aggregate ?cnt = COUNT(SkillPublicationEvaluationWindow) by SkillPublicationEvaluationWindow.turn as ?t, SkillPublicationEvaluationWindow.candidate as ?cand
+        where ?cnt > 1
+        derive positive ConflictingEvaluationWindow(turn: ?t, candidate: ?cand)
+    }
+
+    rule DetectInvertedTurnEvaluationWindow using SkillPublicationTheory {
+        when SkillPublicationEvaluationWindow(
+            turn: ?t,
+            candidate: ?cand,
+            window_start: ?ws,
+            evaluated_at: ?ea
+        )
+        when TemporalPrecedes(earlier: ?ea, later: ?ws)
+        derive positive ConflictingEvaluationWindow(turn: ?t, candidate: ?cand)
+    }
+
+    rule ProjectTurnEvaluationWindow using SkillPublicationTheory {
+        when SkillPublicationEvaluationWindow(
+            turn: ?t,
+            candidate: ?cand,
+            window_start: ?ws,
+            evaluated_at: ?ea
+        )
+        naf ConflictingEvaluationWindow(turn: ?t, candidate: ?cand)
+        derive positive TurnEvaluationWindowStart(turn: ?t, candidate: ?cand, window_start: ?ws)
+        derive positive TurnEvaluationWindowEnd(turn: ?t, candidate: ?cand, evaluated_at: ?ea)
+    }
+
+    rule DetectConflictingRunIdentityCount using SkillPublicationTheory {
+        when SkillVerificationRecorded(run: ?r)
+        aggregate ?cnt = COUNT(SkillVerificationRecorded) by SkillVerificationRecorded.run as ?r
+        where ?cnt > 1
+        derive positive ConflictingVerificationRunIdentity(run: ?r)
+    }
+
+    rule ProjectVerificationInstant using SkillPublicationTheory {
+        when SkillVerificationRecorded(
+            run: ?run,
+            candidate: ?cand,
+            verifier: ?v,
+            verified_at: ?va
+        )
+        naf ConflictingVerificationRunIdentity(run: ?run)
+        derive positive VerificationInstant(run: ?run, candidate: ?cand, verified_at: ?va)
+    }
+
+    rule TemporalAtOrAfterByPrecedence using SkillPublicationTheory {
+        when TemporalPrecedes(earlier: ?earlier, later: ?later)
+        naf TemporalPrecedes(earlier: ?later, later: ?earlier)
+        derive positive TemporalAtOrAfter(later: ?later, earlier: ?earlier)
+    }
+
+    rule TemporalAtOrAfterSameVerificationRevision using SkillPublicationTheory {
+        when VerificationInstant(run: ?r, candidate: ?c, verified_at: ?inst)
+        when CandidateRevisionAt(candidate: ?c, revised_at: ?inst)
+        naf TemporalPrecedes(earlier: ?inst, later: ?inst)
+        derive positive TemporalAtOrAfter(later: ?inst, earlier: ?inst)
+    }
+
+    rule TemporalAtOrAfterSameWindowStart using SkillPublicationTheory {
+        when VerificationInstant(run: ?r, candidate: ?c, verified_at: ?inst)
+        when TurnEvaluationWindowStart(turn: ?t, candidate: ?c, window_start: ?inst)
+        naf TemporalPrecedes(earlier: ?inst, later: ?inst)
+        derive positive TemporalAtOrAfter(later: ?inst, earlier: ?inst)
+    }
+
+    rule TemporalAtOrAfterSameEvalInstant using SkillPublicationTheory {
+        when VerificationInstant(run: ?r, candidate: ?c, verified_at: ?inst)
+        when TurnEvaluationWindowEnd(turn: ?t, candidate: ?c, evaluated_at: ?inst)
+        naf TemporalPrecedes(earlier: ?inst, later: ?inst)
+        derive positive TemporalAtOrAfter(later: ?inst, earlier: ?inst)
+    }
+
+    rule CandidateHistoryHorizonByTotalCoverage using SkillPublicationTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when SkillCandidateAuditComplete(candidate: ?cand)
+        when CandidateRegistered(candidate: ?cand)
+        derive positive CandidateHistoryHorizonComplete(turn: ?t, candidate: ?cand)
+    }
+
+    rule CandidateHistoryHorizonByBoundedAttestation using SkillPublicationTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedSkillCandidateHistoryComplete(turn: ?t, candidate: ?cand)
+        when SkillCandidateAuditComplete(candidate: ?cand)
+        when CandidateRegistered(candidate: ?cand)
+        derive positive CandidateHistoryHorizonComplete(turn: ?t, candidate: ?cand)
+    }
+
+    rule DeriveRunAfterTurnWindowStart using SkillPublicationTheory {
+        when VerificationInstant(run: ?run, candidate: ?cand, verified_at: ?va)
+        when TurnEvaluationWindowStart(turn: ?t, candidate: ?cand, window_start: ?ws)
+        when TemporalAtOrAfter(later: ?va, earlier: ?ws)
+        derive positive RunAfterTurnWindowStart(turn: ?t, candidate: ?cand, run: ?run)
+    }
+
+    rule DeriveRunBeforeTurnWindowEnd using SkillPublicationTheory {
+        when VerificationInstant(run: ?run, candidate: ?cand, verified_at: ?va)
+        when TurnEvaluationWindowEnd(turn: ?t, candidate: ?cand, evaluated_at: ?ea)
+        when TemporalAtOrAfter(later: ?ea, earlier: ?va)
+        derive positive RunBeforeTurnWindowEnd(turn: ?t, candidate: ?cand, run: ?run)
+    }
+
+    rule DeriveRunClearsRevision using SkillPublicationTheory {
+        when VerificationInstant(run: ?run, candidate: ?cand, verified_at: ?va)
+        when CandidateRevisionAt(candidate: ?cand, revised_at: ?ra)
+        when TemporalAtOrAfter(later: ?va, earlier: ?ra)
+        derive positive RunClearsCandidateRevision(run: ?run, revised_at: ?ra)
+    }
+
+    rule InvalidateRunUnclearAgainstAnyRevision using SkillPublicationTheory {
+        when VerificationInstant(run: ?run, candidate: ?cand, verified_at: ?va)
+        when CandidateRevisionAt(candidate: ?cand, revised_at: ?ra)
+        naf RunClearsCandidateRevision(run: ?run, revised_at: ?ra)
+        derive positive InvalidatedVerificationRun(run: ?run)
+    }
+
+    rule InvalidateAuthorSelfVerification using SkillPublicationTheory {
+        when SkillVerificationRecorded(
+            run: ?run,
+            candidate: ?cand,
+            verifier: ?author,
+            verified_at: ?va
+        )
+        when CandidateAuthor(candidate: ?cand, author: ?author)
+        where ?run == ?run
+        derive positive InvalidatedVerificationRun(run: ?run)
+    }
+
+    rule InvalidateConflictingRunIdentity using SkillPublicationTheory {
+        when ConflictingVerificationRunIdentity(run: ?run)
+        derive positive InvalidatedVerificationRun(run: ?run)
+    }
+
+    rule EnumCandPrivacyPrivate using SkillPublicationTheory {
+        when SkillCandidateProposed(candidate: ?cand, author_principal: ?a, concept: ?c, privacy: AgentPrivate, revised_at: ?r)
+        where ?cand == ?cand
+        derive positive ValidCandidatePrivacyCarrier(privacy: AgentPrivate)
+    }
+    rule EnumCandPrivacyUser using SkillPublicationTheory {
+        when SkillCandidateProposed(candidate: ?cand, author_principal: ?a, concept: ?c, privacy: UserShared, revised_at: ?r)
+        where ?cand == ?cand
+        derive positive ValidCandidatePrivacyCarrier(privacy: UserShared)
+    }
+    rule EnumCandPrivacyExplicit using SkillPublicationTheory {
+        when SkillCandidateProposed(candidate: ?cand, author_principal: ?a, concept: ?c, privacy: ExplicitlyShared, revised_at: ?r)
+        where ?cand == ?cand
+        derive positive ValidCandidatePrivacyCarrier(privacy: ExplicitlyShared)
+    }
+    rule DetectConflictingSkillCandidateByCount using SkillPublicationTheory {
+        when CandidateRegistered(candidate: ?cand)
+        aggregate ?n = COUNT(SkillCandidateProposed) by SkillCandidateProposed.candidate as ?cand
+        where ?n > 1
+        derive positive ConflictingSkillCandidateRecord(candidate: ?cand)
+    }
+    rule DetectOpenSkillCandidatePrivacy using SkillPublicationTheory {
+        when SkillCandidateProposed(candidate: ?cand, author_principal: ?a, concept: ?c, privacy: ?priv, revised_at: ?r)
+        naf ValidCandidatePrivacyCarrier(privacy: ?priv)
+        derive positive ConflictingSkillCandidateRecord(candidate: ?cand)
+    }
+
+    rule DeriveFreshValidSkillVerification using SkillPublicationTheory {
+        when CandidateHistoryHorizonComplete(turn: ?t, candidate: ?cand)
+        when SkillVerificationRecorded(
+            run: ?run,
+            candidate: ?cand,
+            verifier: ?verifier,
+            verified_at: ?va
+        )
+        when RunAfterTurnWindowStart(turn: ?t, candidate: ?cand, run: ?run)
+        when RunBeforeTurnWindowEnd(turn: ?t, candidate: ?cand, run: ?run)
+        naf ConflictingSkillCandidateRecord(candidate: ?cand)
+        naf InvalidatedVerificationRun(run: ?run)
+        naf ConflictingEvaluationWindow(turn: ?t, candidate: ?cand)
+        derive positive FreshValidSkillVerificationForTurn(
+            turn: ?t,
+            candidate: ?cand,
+            run: ?run,
+            verifier: ?verifier
+        )
+    }
+
+    rule ProjectDistinctFreshVerifierForTurn using SkillPublicationTheory {
+        when FreshValidSkillVerificationForTurn(turn: ?t, candidate: ?cand, verifier: ?v)
+        where ?v == ?v
+        derive positive DistinctFreshVerifierForTurn(turn: ?t, candidate: ?cand, verifier: ?v)
+    }
+
+    rule DeriveDistinctFreshVerifierQuorum using SkillPublicationTheory {
+        when DistinctFreshVerifierForTurn(turn: ?t, candidate: ?cand)
+        aggregate ?vcnt = COUNT(DistinctFreshVerifierForTurn) by DistinctFreshVerifierForTurn.turn as ?t, DistinctFreshVerifierForTurn.candidate as ?cand
+        where ?vcnt > 1
+        derive positive DistinctFreshVerifierQuorumForTurn(turn: ?t, candidate: ?cand)
+    }
+
+    rule DetectRecurringFailure using SkillPublicationTheory {
+        when TurnFailureSignatureRecorded(turn: ?t1, signature: ?sig, concept: ?c)
+        when TurnFailureSignatureRecorded(turn: ?t2, signature: ?sig, concept: ?c)
+        where ?t1 != ?t2
+        derive positive RecurringFailureTopic(turn: ?t2, concept: ?c)
+    }
+
+    rule TriageByUserCorrection using SkillPublicationTheory {
+        when TurnUserCorrectionRecorded(turn: ?t, concept: ?c)
+        where ?t == ?t
+        derive positive TurnEligibleForLearning(turn: ?t, concept: ?c)
+    }
+
+    rule TriageByVerifiedNovelty using SkillPublicationTheory {
+        when TurnVerifiedNovelProcedure(turn: ?t, concept: ?c)
+        where ?t == ?t
+        derive positive TurnEligibleForLearning(turn: ?t, concept: ?c)
+    }
+
+    rule TriageByRecurringFailure using SkillPublicationTheory {
+        when RecurringFailureTopic(turn: ?t, concept: ?c)
+        derive positive TurnEligibleForLearning(turn: ?t, concept: ?c)
+    }
+
+    rule DetectSkillSoDConflict using SkillPublicationTheory {
+        when CandidateAuthor(candidate: ?cand, author: ?author)
+        derive positive SkillSoDConflict(candidate: ?cand, approver: ?author)
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Invalidação Reativa em 2 Saltos (`B5.2`) e Simetria de Escopo
+    // -------------------------------------------------------------------------
+    rule SkillHorizonByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when PublishedSkill(
+            skill: ?sk,
+            concept: ?c,
+            privacy: ?priv,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        derive positive SkillNegativeHorizonComplete(turn: ?t, skill: ?sk)
+    }
+
+    rule SkillHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedSkillSupportHorizonComplete(turn: ?t, skill: ?sk)
+        derive positive SkillNegativeHorizonComplete(turn: ?t, skill: ?sk)
+    }
+
+    rule SkillGrantHorizonByTotalCoverage using HarnessWorldTheory {
+        when TurnCoverageComplete(turn: ?t)
+        when ExplicitSkillGrant(skill: ?sk, grantee_agent: ?ag, granted_by: ?op)
+        derive positive SkillGrantHorizonComplete(turn: ?t, skill: ?sk, grantee_agent: ?ag)
+    }
+
+    rule SkillGrantHorizonByBoundedAttestation using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when AttestedSkillGrantHorizonComplete(turn: ?t, skill: ?sk, grantee_agent: ?ag)
+        derive positive SkillGrantHorizonComplete(turn: ?t, skill: ?sk, grantee_agent: ?ag)
+    }
+
+    rule InvalidateSkillOnRetractedPremise using HarnessWorldTheory {
+        when AssertionRetracted(assertion: ?a)
+        when SkillDependsOnAssertion(skill: ?sk, assertion: ?a)
+        when SkillNegativeHorizonComplete(turn: ?t, skill: ?sk)
+        derive positive SkillSupportInvalidatedForTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule InvalidateSkillOnSupersededPremise using HarnessWorldTheory {
+        when AssertionSuperseded(old_assertion: ?a, new_assertion: ?newer)
+        when SkillDependsOnAssertion(skill: ?sk, assertion: ?a)
+        when SkillNegativeHorizonComplete(turn: ?t, skill: ?sk)
+        derive positive SkillSupportInvalidatedForTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule InvalidateSkillOnRevokedSource using HarnessWorldTheory {
+        when SourceRevokedForAssertion(assertion: ?a)
+        when SkillDependsOnAssertion(skill: ?sk, assertion: ?a)
+        when SkillNegativeHorizonComplete(turn: ?t, skill: ?sk)
+        derive positive SkillSupportInvalidatedForTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule InvalidateSkillOnUnattestedDependentAssertion using HarnessWorldTheory {
+        when TurnCoverageBounded(turn: ?t)
+        when SkillDependsOnAssertion(skill: ?sk, assertion: ?a)
+        naf AttestedAssertionLifecycleComplete(turn: ?t, assertion: ?a)
+        derive positive SkillSupportInvalidatedForTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule ProjectPublishedSkillKey using HarnessWorldTheory {
+        when PublishedSkill(skill: ?sk, concept: ?c, privacy: ?priv, owner_agent: ?oa, owner_principal: ?op)
+        where ?sk == ?sk
+        derive positive RecordedPublishedSkillKey(skill: ?sk)
+    }
+    rule DetectConflictingPublishedSkillByCount using HarnessWorldTheory {
+        when RecordedPublishedSkillKey(skill: ?sk)
+        aggregate ?n = COUNT(PublishedSkill) by PublishedSkill.skill as ?sk
+        where ?n > 1
+        derive positive ConflictingPublishedSkillRecord(skill: ?sk)
+    }
+    rule DetectConflictingExplicitSkillGrant using HarnessWorldTheory {
+        when ExplicitSkillGrant(skill: ?sk, grantee_agent: ?ag)
+        aggregate ?cnt = COUNT(ExplicitSkillGrant) by ExplicitSkillGrant.skill as ?sk, ExplicitSkillGrant.grantee_agent as ?ag
+        where ?cnt > 1
+        derive positive ConflictingExplicitSkillGrant(skill: ?sk, grantee_agent: ?ag)
+    }
+
+    rule DeriveSkillEpistemicallyActive using HarnessWorldTheory {
+        when SkillNegativeHorizonComplete(turn: ?t, skill: ?sk)
+        when PublishedSkill(
+            skill: ?sk,
+            concept: ?c,
+            privacy: ?priv,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        naf ConflictingPublishedSkillRecord(skill: ?sk)
+        naf SkillExplicitlyRevoked(skill: ?sk)
+        naf SkillSupportInvalidatedForTurn(turn: ?t, skill: ?sk)
+        derive positive SkillEpistemicallyActiveForTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule SkillScopeAgentPrivate using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when PublishedSkill(
+            skill: ?sk,
+            concept: ?c,
+            privacy: AgentPrivate,
+            owner_agent: ?ag,
+            owner_principal: ?pr
+        )
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingPublishedSkillRecord(skill: ?sk)
+        derive positive SkillScopeVisibleToTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule SkillScopeUserShared using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when PublishedSkill(
+            skill: ?sk,
+            concept: ?c,
+            privacy: UserShared,
+            owner_agent: ?oa,
+            owner_principal: ?pr
+        )
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingPublishedSkillRecord(skill: ?sk)
+        derive positive SkillScopeVisibleToTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule SkillScopeExplicitGrant using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        when PublishedSkill(
+            skill: ?sk,
+            concept: ?c,
+            privacy: ExplicitlyShared,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        when ExplicitSkillGrant(skill: ?sk, grantee_agent: ?ag, granted_by: ?op)
+        when SkillGrantHorizonComplete(turn: ?t, skill: ?sk, grantee_agent: ?ag)
+        naf EgressConflictingTurnInvocation(turn: ?t)
+        naf ConflictingPublishedSkillRecord(skill: ?sk)
+        naf ConflictingExplicitSkillGrant(skill: ?sk, grantee_agent: ?ag)
+        naf SkillGrantRevoked(skill: ?sk, grantee_agent: ?ag)
+        derive positive SkillScopeVisibleToTurn(turn: ?t, skill: ?sk)
+    }
+
+    rule DeriveApplicableSkillForTurn using HarnessWorldTheory {
+        when TurnClassifiedTopic(turn: ?t, concept: ?c)
+        when PublishedSkill(
+            skill: ?sk,
+            concept: ?c,
+            privacy: ?priv,
+            owner_agent: ?oa,
+            owner_principal: ?op
+        )
+        when SkillEpistemicallyActiveForTurn(turn: ?t, skill: ?sk)
+        when SkillScopeVisibleToTurn(turn: ?t, skill: ?sk)
+        derive positive ApplicableSkillForTurn(turn: ?t, skill: ?sk, concept: ?c)
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Inferências, Consulta Escopada de Exemplos (`B2` + `B5.2`) e Gate de Publicação
+    // -------------------------------------------------------------------------
+    infer TriageTurnForLearning($turn: Turn) using SkillPublicationTheory {
+        goal TurnEligibleForLearning(turn: $turn, concept: ?concept)
+    }
+
+    infer CheckCandidateHistoryComplete($turn: Turn, $candidate: SkillCandidate) using SkillPublicationTheory {
+        goal CandidateHistoryHorizonComplete(turn: $turn, candidate: $candidate)
+    }
+
+    infer CheckFreshSkillVerifications($turn: Turn, $candidate: SkillCandidate) using SkillPublicationTheory {
+        goal FreshValidSkillVerificationForTurn(
+            turn: $turn,
+            candidate: $candidate,
+            run: ?run,
+            verifier: ?verifier
+        )
+    }
+
+    infer CheckDistinctVerifierQuorum($turn: Turn, $candidate: SkillCandidate) using SkillPublicationTheory {
+        goal DistinctFreshVerifierQuorumForTurn(turn: $turn, candidate: $candidate)
+    }
+
+    infer CheckSkillSoD($candidate: SkillCandidate, $approver: std::world::security::Principal) using SkillPublicationTheory {
+        goal SkillSoDConflict(candidate: $candidate, approver: $approver)
+    }
+
+    infer SelectApplicableSkillsForTurn($turn: Turn) using HarnessWorldTheory {
+        goal ApplicableSkillForTurn(turn: $turn, skill: ?skill, concept: ?concept)
+    }
+
+    match InspectSkillExamples() {
+        pattern ?focus: ActiveTurnFocus(turn: ?turn)
+        not exists {
+            pattern ?self_focus: ActiveTurnFocus(turn: ?turn)
+            pattern ?amb_focus: ActiveTurnFocus(turn: ?other_focus_turn)
+            where ?other_focus_turn != ?turn
+        }
+        pattern ?inv: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+        not exists {
+            pattern ?inv_sk1: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_skc1: TurnInvokedByAgent(turn: ?turn, agent: ?osk_ag1, principal: ?ask_pr1)
+            where ?osk_ag1 != ?agent
+        }
+        not exists {
+            pattern ?inv_sk2: TurnInvokedByAgent(turn: ?turn, agent: ?agent, principal: ?principal)
+            pattern ?inv_skc2: TurnInvokedByAgent(turn: ?turn, agent: ?ask_ag2, principal: ?osk_pr2)
+            where ?osk_pr2 != ?principal
+        }
+        not exists {
+            pattern ?cr_sk1: CoverageReceipt(turn: ?turn, mode: ?cm_sk1, truncated_edges: ?cn_sk1)
+            pattern ?cr_sk2: CoverageReceipt(turn: ?turn, mode: ?cm_sk2, truncated_edges: ?cn_sk2)
+            where ?cm_sk1 != ?cm_sk2
+        }
+        not exists {
+            pattern ?cr_sk3: CoverageReceipt(turn: ?turn, mode: ?cm_sk3, truncated_edges: ?cn_sk3)
+            pattern ?cr_sk4: CoverageReceipt(turn: ?turn, mode: ?cm_sk4, truncated_edges: ?cn_sk4)
+            where ?cn_sk3 != ?cn_sk4
+        }
+        alternative {
+            branch {
+                pattern ?sk_priv: PublishedSkill(
+                    skill: ?skill,
+                    concept: ?concept,
+                    privacy: forma_harness::world::AgentPrivate,
+                    owner_agent: ?agent,
+                    owner_principal: ?principal
+                )
+            }
+            branch {
+                pattern ?sk_usr: PublishedSkill(
+                    skill: ?skill,
+                    concept: ?concept,
+                    privacy: forma_harness::world::UserShared,
+                    owner_agent: ?owner_au,
+                    owner_principal: ?principal
+                )
+            }
+            branch {
+                pattern ?sk_exp: PublishedSkill(
+                    skill: ?skill,
+                    concept: ?concept,
+                    privacy: forma_harness::world::ExplicitlyShared,
+                    owner_agent: ?owner_ae,
+                    owner_principal: ?granter
+                )
+                pattern ?sk_grant: ExplicitSkillGrant(
+                    skill: ?skill,
+                    grantee_agent: ?agent,
+                    granted_by: ?granter
+                )
+                alternative {
+                    branch {
+                        pattern ?cov_gt: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::TotalCoverage,
+                            truncated_edges: 0
+                        )
+                    }
+                    branch {
+                        pattern ?cov_gb: CoverageReceipt(
+                            turn: ?turn,
+                            mode: forma_harness::world::BoundedCoverage,
+                            truncated_edges: ?tr_sg
+                        )
+                        where ?tr_sg >= 0
+                        pattern ?att_sg: AttestedSkillGrantHorizonComplete(
+                            turn: ?turn,
+                            skill: ?skill,
+                            grantee_agent: ?agent
+                        )
+                    }
+                }
+                not exists {
+                    pattern ?sg_self: ExplicitSkillGrant(skill: ?skill, grantee_agent: ?agent, granted_by: ?granter)
+                    pattern ?sg_conf: ExplicitSkillGrant(skill: ?skill, grantee_agent: ?agent, granted_by: ?other_sk_granter)
+                    where ?other_sk_granter != ?granter
+                }
+                not exists {
+                    pattern ?sk_grev: SkillGrantRevoked(skill: ?skill, grantee_agent: ?agent)
+                }
+            }
+        }
+        alternative {
+            branch {
+                pattern ?cov_tot: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::TotalCoverage,
+                    truncated_edges: 0
+                )
+            }
+            branch {
+                pattern ?cov_bnd: CoverageReceipt(
+                    turn: ?turn,
+                    mode: forma_harness::world::BoundedCoverage,
+                    truncated_edges: ?tr_s
+                )
+                where ?tr_s >= 0
+                pattern ?att_sk: AttestedSkillSupportHorizonComplete(turn: ?turn, skill: ?skill)
+            }
+        }
+        not exists {
+            pattern ?ps_a1: PublishedSkill(skill: ?skill, concept: ?psc1, privacy: ?pspv1, owner_agent: ?psoa1, owner_principal: ?psop1)
+            pattern ?ps_a2: PublishedSkill(skill: ?skill, concept: ?psc2, privacy: ?pspv2, owner_agent: ?psoa2, owner_principal: ?psop2)
+            where ?pspv1 != ?pspv2
+        }
+        not exists {
+            pattern ?ps_b1: PublishedSkill(skill: ?skill, concept: ?psc3, privacy: ?pspv3, owner_agent: ?psoa3, owner_principal: ?psop3)
+            pattern ?ps_b2: PublishedSkill(skill: ?skill, concept: ?psc4, privacy: ?pspv4, owner_agent: ?psoa4, owner_principal: ?psop4)
+            where ?psoa3 != ?psoa4
+        }
+        not exists {
+            pattern ?ps_c1: PublishedSkill(skill: ?skill, concept: ?psc5, privacy: ?pspv5, owner_agent: ?psoa5, owner_principal: ?psop5)
+            pattern ?ps_c2: PublishedSkill(skill: ?skill, concept: ?psc6, privacy: ?pspv6, owner_agent: ?psoa6, owner_principal: ?psop6)
+            where ?psop5 != ?psop6
+        }
+        not exists {
+            pattern ?ps_d1: PublishedSkill(skill: ?skill, concept: ?psc7, privacy: ?pspv7, owner_agent: ?psoa7, owner_principal: ?psop7)
+            pattern ?ps_d2: PublishedSkill(skill: ?skill, concept: ?psc8, privacy: ?pspv8, owner_agent: ?psoa8, owner_principal: ?psop8)
+            where ?psc7 != ?psc8
+        }
+        not exists {
+            pattern ?rev: SkillExplicitlyRevoked(skill: ?skill)
+        }
+        not exists {
+            pattern ?dep_ret: SkillDependsOnAssertion(skill: ?skill, assertion: ?dep_a1)
+            pattern ?a_ret: AssertionRetracted(assertion: ?dep_a1)
+        }
+        not exists {
+            pattern ?dep_sup: SkillDependsOnAssertion(skill: ?skill, assertion: ?dep_a2)
+            pattern ?a_sup: AssertionSuperseded(old_assertion: ?dep_a2, new_assertion: ?dep_new)
+        }
+        not exists {
+            pattern ?dep_src: SkillDependsOnAssertion(skill: ?skill, assertion: ?dep_a3)
+            pattern ?a_src: SourceRevokedForAssertion(assertion: ?dep_a3)
+        }
+        not exists {
+            pattern ?cov_dep_b: CoverageReceipt(
+                turn: ?turn,
+                mode: forma_harness::world::BoundedCoverage,
+                truncated_edges: ?tr_dep
+            )
+            pattern ?dep_unatt: SkillDependsOnAssertion(skill: ?skill, assertion: ?dep_a4)
+            not exists {
+                pattern ?att_dep: AttestedAssertionLifecycleComplete(
+                    turn: ?turn,
+                    assertion: ?dep_a4
+                )
+            }
+        }
+        optional {
+            pattern ?ex: SkillHasExample(skill: ?skill, example: ?example)
+        }
+    }
+
+    policy SkillQuorumAndRecencyPolicy using SkillGovernanceBasis {
+        clause allow {
+            where $history_complete and $fresh_verification_count >= 2 and $distinct_quorum
+            note: "exige histórico completo no turno e >= 2 verificações independentes positivamente posteriores a toda revisão e dentro da janela atômica do turno"
+        }
+    }
+
+    policy SkillSeparationOfDutiesPolicy using SkillGovernanceBasis {
+        clause allow {
+            where $history_complete and not $sod_conflict
+            note: "quem propõe uma candidata a skill não pode aprovar sua própria publicação"
+        }
+    }
+
+    policy set SkillPublicationGuardSet combines ALL_REQUIRED {
+        SkillQuorumAndRecencyPolicy,
+        SkillSeparationOfDutiesPolicy
+    }
+
+    authorize AuthorizeSkillPublication(
+        $turn: Turn,
+        $candidate: SkillCandidate,
+        $approver: std::world::security::Principal
+    ) using SkillPublicationGuardSet {
+        authority : SkillGovernanceBasis
+        history_complete : CheckCandidateHistoryComplete(turn: $turn, candidate: $candidate)
+        fresh_verification_count : CheckFreshSkillVerifications(turn: $turn, candidate: $candidate)
+        distinct_quorum : CheckDistinctVerifierQuorum(turn: $turn, candidate: $candidate)
+        sod_conflict : CheckSkillSoD(candidate: $candidate, approver: $approver)
+    }
+
+    revise RevisePublishedSkill($skill: Skill) using RevisionGovernanceBasis {
+        relation: "supersedes"
+        successor: 2
+        authority: RevisionGovernanceBasis
+    }
+
+    export {
+        TemporalPrecedes, TemporalAtOrAfter,
+        CandidateRegistered, CandidateAuthor,
+        CandidateHistoryHorizonComplete, CandidateRevisionAt,
+        ConflictingEvaluationWindow, ConflictingVerificationRunIdentity,
+        TurnEvaluationWindowStart, TurnEvaluationWindowEnd, VerificationInstant,
+        RunAfterTurnWindowStart, RunBeforeTurnWindowEnd,
+        RunClearsCandidateRevision, InvalidatedVerificationRun,
+        FreshValidSkillVerificationForTurn, DistinctFreshVerifierQuorumForTurn,
+        RecurringFailureTopic, TurnEligibleForLearning,
+        SkillSoDConflict, SkillNegativeHorizonComplete, SkillGrantHorizonComplete,
+        SkillSupportInvalidatedForTurn, SkillEpistemicallyActiveForTurn,
+        SkillScopeVisibleToTurn, ApplicableSkillForTurn,
+        TriageTurnForLearning, CheckCandidateHistoryComplete,
+        CheckFreshSkillVerifications, CheckDistinctVerifierQuorum,
+        CheckSkillSoD, SelectApplicableSkillsForTurn, InspectSkillExamples,
+        SkillQuorumAndRecencyPolicy, SkillSeparationOfDutiesPolicy,
+        SkillPublicationGuardSet, AuthorizeSkillPublication, RevisePublishedSkill
+    }
+}

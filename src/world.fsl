@@ -1,0 +1,2568 @@
+/// Forma Agent Harness — Ontologia Unificada de Mundo Semântico (`forma_harness::world`).
+///
+/// Governa o modelo único de mundo onde sessões, turnos, menções reversíveis,
+/// referentes evolutivos, relações N-árias qualificadas, documentos estruturados
+/// (`FDOC`, `FSheet`), obras em corpus (`BookWork`), aplicativos de domínio Forma,
+/// as 13 famílias completas de capacidades de ferramentas e interoperabilidade do Agente 1.0
+/// (`terminal`, `browser`, `desktop`, `filesystem`, `web`, `mcp`, `application`, `archive`,
+/// `data`, `document/spreadsheet`, `presentation`, `media`, `artifact`), slots probabilísticos
+/// confinados, habilidades (`Skill`), regimes investigativos (`RE`, `R&D`, `Improvement`,
+/// `Research`), regimes cooperativos (`Mandates`, `Delegation`, `Swarm`, `Automations`) e
+/// recibos de completude de horizonte negativo sob `BoundedCoverage` coexistem sob a mesma
+/// álgebra FormaSL (`v0.3.0`).
+module forma_harness::world {
+    import std::world::party
+    import std::world::communication
+    import std::world::dynamics
+    import std::world::information
+    import std::world::observation
+    import std::world::normative
+    import std::world::`reference`
+    import std::world::security
+    import std::world::time
+    import std::world::classification
+    import std::forma::environment
+
+    // -------------------------------------------------------------------------
+    // 1. Primitivos Escalares, Autoridades, Contratos de Slot e Teoria Unificada
+    // -------------------------------------------------------------------------
+    type String
+    type Integer
+    type Timestamp
+
+    type HarnessAuthority
+    content HarnessGovernanceBasis : HarnessAuthority
+    content TransductionContractBasis : HarnessAuthority
+    content ContextCurationBasis : HarnessAuthority
+    content CognitionContractBasis : HarnessAuthority
+    content SkillGovernanceBasis : HarnessAuthority
+    content ToolExecutionContract : HarnessAuthority
+    content ToolObservationContract : HarnessAuthority
+    content CausalSessionBarrierContract : HarnessAuthority
+    content CounterfactualBasis : HarnessAuthority
+    content RevisionGovernanceBasis : HarnessAuthority
+    content ArtifactGovernanceBasis : HarnessAuthority
+    content InvestigationGovernanceBasis : HarnessAuthority
+    content CoordinationGovernanceBasis : HarnessAuthority
+
+    /// Contratos declarativos de capacidades de plataforma e slots probabilísticos
+    /// vinculados exclusivamente na camada de realização `.fsp` (Fase 2 / `v0.3.0`).
+    type PrimaryDeliberationSlot
+    type AuxiliaryMembraneSlot
+    type NeighborhoodIndexBackend
+    type OriginVaultBackend
+    type SessionBarrierBackend
+
+    /// Teoria semântica unificada do Forma Agent Harness (fatiada por raízes de meta SP-FINAL-04a).
+    theory HarnessWorldTheory { }
+    theory SkillPublicationTheory { }
+    theory ArtifactInteropTheory { }
+    theory ReInvestigationTheory { }
+    theory InvestigationTheory { }
+    theory RdProbeTheory { }
+    theory ResearchTheory { }
+    theory CoordinationTheory { }
+    theory SwarmTheory { }
+    theory AutomationTheory { }
+
+    // -------------------------------------------------------------------------
+    // 2. Espaços Epistêmicos (`SemanticRealm`) e Escopos Simétricos (`PrivacyScope`)
+    // -------------------------------------------------------------------------
+    type SemanticRealm
+    content AgentRealm : SemanticRealm
+    content CorpusRealm : SemanticRealm
+    content DomainRealm : SemanticRealm
+
+    /// Fronteira simétrica de visibilidade e compartilhamento (`AP07`/`AP10`):
+    /// - `AgentPrivate`: exclusivo ao `AgentProfile` proprietário (`owner_agent`);
+    /// - `UserShared`: compartilhado entre agentes operando sob o mesmo `Principal` humano;
+    /// - `ExplicitlyShared`: visível mediante concessão explícita não revogada do titular.
+    type PrivacyScope
+    content AgentPrivate : PrivacyScope
+    content UserShared : PrivacyScope
+    content ExplicitlyShared : PrivacyScope
+
+    // -------------------------------------------------------------------------
+    // 3. Sessões, Turnos, Projeção Humana vs. Semente Semântica e Completude
+    // -------------------------------------------------------------------------
+    type Session specializes std::world::dynamics::ProcessOccurrence
+    subtype Session <: std::world::dynamics::ProcessOccurrence
+
+    type Turn specializes std::world::communication::CommunicationOccurrence
+    subtype Turn <: std::world::communication::CommunicationOccurrence
+
+    /// Projeção textual bruta mantida EXCLUSIVAMENTE para renderização na UI humana
+    /// e auditoria de journal — jamais injetada na janela do agente principal.
+    type RawTranscriptProjection specializes std::world::information::ArtifactRepresentation
+    subtype RawTranscriptProjection <: std::world::information::ArtifactRepresentation
+
+    /// Recibo físico emitido pelo estágio estrutural FormaKV (Decisão 1):
+    /// distingue vizinhança completa (`TotalCoverage`) de recorte truncado (`BoundedCoverage`).
+    type CoverageMode
+    content TotalCoverage : CoverageMode
+    content BoundedCoverage : CoverageMode
+
+    type WorldSnapshot
+    type SeedBundle
+
+    // -------------------------------------------------------------------------
+    // 4. Identidade Evolutiva em 2 Saltos: `Turn -> Mention -> ResolvesTo -> Referent`
+    // -------------------------------------------------------------------------
+    type Mention
+
+    type Referent specializes std::world::party::Party
+    subtype Referent <: std::world::party::Party
+
+    type PersonReferent specializes Referent
+    subtype PersonReferent <: Referent
+
+    type OrganizationReferent specializes Referent
+    subtype OrganizationReferent <: Referent
+
+    type RelationKind
+    type Dimension
+    type PositionValue
+    type AssertionNode
+
+    // -------------------------------------------------------------------------
+    // 5. Obras Estruturadas (`FDOC`, `FSheet`) e Unidades de Corpus (`BookWork`)
+    // -------------------------------------------------------------------------
+    type SemanticWork specializes std::world::information::Document
+    subtype SemanticWork <: std::world::information::Document
+
+    type FDOCWork specializes SemanticWork
+    subtype FDOCWork <: SemanticWork
+
+    type FSheetWork specializes SemanticWork
+    subtype FSheetWork <: SemanticWork
+
+    type BookWork specializes SemanticWork
+    subtype BookWork <: SemanticWork
+
+    type WorkUnit specializes std::world::information::InformationArtifact
+    subtype WorkUnit <: std::world::information::InformationArtifact
+
+    type FDOCBlock
+    type FSheetCell
+    type AnchorSpan
+
+    // -------------------------------------------------------------------------
+    // 6. Agentes Cognitivos, Posturas de Autonomia e 13 Famílias de Ferramentas (`v0.3.0`)
+    // -------------------------------------------------------------------------
+    type AgentProfile specializes std::world::party::Agent
+    subtype AgentProfile <: std::world::party::Agent
+
+    type AutonomyPosture
+    content Supervised : AutonomyPosture
+    content SemiAutonomous : AutonomyPosture
+    content Autonomous : AutonomyPosture
+
+    type RiskTier
+    content ReadOnlyRisk : RiskTier
+    content BoundedMutationRisk : RiskTier
+    content ExternalOrDestructiveRisk : RiskTier
+
+    type CapabilityTool
+    type TerminalTool specializes CapabilityTool
+    type BrowserTool specializes CapabilityTool
+    type DesktopTool specializes CapabilityTool
+    type FilesystemTool specializes CapabilityTool
+    type WebFetchTool specializes CapabilityTool
+    type McpTool specializes CapabilityTool
+    type FormaAppTool specializes CapabilityTool
+    type ArchiveInteropTool specializes CapabilityTool
+    type StructuredDataTool specializes CapabilityTool
+    type DocumentInteropTool specializes CapabilityTool
+    type PresentationInteropTool specializes CapabilityTool
+    type MediaInteropTool specializes CapabilityTool
+    type ProtectedArtifactTool specializes CapabilityTool
+
+    subtype TerminalTool <: CapabilityTool
+    subtype BrowserTool <: CapabilityTool
+    subtype DesktopTool <: CapabilityTool
+    subtype FilesystemTool <: CapabilityTool
+    subtype WebFetchTool <: CapabilityTool
+    subtype McpTool <: CapabilityTool
+    subtype FormaAppTool <: CapabilityTool
+    subtype ArchiveInteropTool <: CapabilityTool
+    subtype StructuredDataTool <: CapabilityTool
+    subtype DocumentInteropTool <: CapabilityTool
+    subtype PresentationInteropTool <: CapabilityTool
+    subtype MediaInteropTool <: CapabilityTool
+    subtype ProtectedArtifactTool <: CapabilityTool
+
+    type DomainApp
+    type ResourceTarget
+    type SituatedUiSession
+
+    type ProtectedArtifact specializes std::world::information::InformationArtifact
+    subtype ProtectedArtifact <: std::world::information::InformationArtifact
+
+    type ArtifactScrubStatus
+    content SecretScrubVerified : ArtifactScrubStatus
+    content RawUnscrubbedCarrier : ArtifactScrubStatus
+
+    type ToolInvocation specializes std::world::dynamics::ActionOccurrence
+    subtype ToolInvocation <: std::world::dynamics::ActionOccurrence
+
+    type ResponseProposal
+
+    /// Reticulado epistêmico paraconsistente de 4 valores de Belnap (`v0.2.1`),
+    /// alinhado aos 4 estados canônicos de `Std.Analysis.BelnapParaconsistentGnn.v1`.
+    type BelnapEpistemicStatus
+    content BelnapUnobserved : BelnapEpistemicStatus
+    content BelnapSupported : BelnapEpistemicStatus
+    content BelnapRefuted : BelnapEpistemicStatus
+    content BelnapConflicted : BelnapEpistemicStatus
+
+    /// Postura epistêmica obrigatória da proposta de resposta (`v0.2.1`):
+    /// resposta afirmativa comprometida vs. pergunta mínima de desambiguação/fonte primária.
+    type ProposalEpistemicMode
+    content AffirmativeProposalMode : ProposalEpistemicMode
+    content MinimalInquiryProposalMode : ProposalEpistemicMode
+
+    // -------------------------------------------------------------------------
+    // 7. Habilidades (`Skill`), Execuções de Verificação e Aprendizado Governado
+    // -------------------------------------------------------------------------
+    type Skill specializes std::world::information::InformationArtifact
+    subtype Skill <: std::world::information::InformationArtifact
+
+    type SkillExample specializes std::world::information::InformationArtifact
+    subtype SkillExample <: std::world::information::InformationArtifact
+
+    type SkillCandidate
+    type SkillVerificationRun
+    type FailureSignature
+
+    // -------------------------------------------------------------------------
+    // 7B. Portadores de Regimes Investigativos (`v0.3.0`: `RE`, `R&D`, `IM`, `Research`)
+    // -------------------------------------------------------------------------
+    type ReTarget
+    type ReInstrumentProfile
+    type ReEvidence
+    type ReCandidateContract
+    type ReObligation
+    type ReReconstructionRun
+
+    type ReInstrumentSupportStatus
+    content FullFormatAndReachSupported : ReInstrumentSupportStatus
+    content PartialOrLossySupport : ReInstrumentSupportStatus
+    content UnsupportedFormatOrIsa : ReInstrumentSupportStatus
+
+    type ReEvidenceKind
+    content StaticReachabilityHypothesis : ReEvidenceKind
+    content QualifiedControlledRuntimeObs : ReEvidenceKind
+    content IsolatedVisualSnapshotObs : ReEvidenceKind
+
+    type ReContractClaimScope
+    content QualifiedBoundedContractScope : ReContractClaimScope
+    content CompleteContractScope : ReContractClaimScope
+    content UniversalEquivalenceClaimScope : ReContractClaimScope
+
+    type ReDimension
+    content FunctionalDimension : ReDimension
+    content ProtocolErrorRecoveryDimension : ReDimension
+    content PersistenceRecoveryDimension : ReDimension
+    content VisualSpatialDimension : ReDimension
+    content PerformanceDimension : ReDimension
+
+    type ReCaseCoverageKind
+    content BothPositiveAndAdversarialCases : ReCaseCoverageKind
+    content HappyPathCaseOnly : ReCaseCoverageKind
+
+    type RdCampaign
+    type RdProtocol
+    type RdSubject
+    type RdTrial
+    type RdMeasurement
+    type RdVerificationDecision
+    type HarnessVariant
+
+    type RdTrialRegime
+    content ExploratoryTrialRegime : RdTrialRegime
+    content ConfirmationTrialRegime : RdTrialRegime
+
+    type RdExecutionOrigin
+    content IndependentTrialExecution : RdExecutionOrigin
+    content ReplayedDeliveryExecution : RdExecutionOrigin
+
+    type RdProcedureFidelity
+    content ProcedureMatchesProtocol : RdProcedureFidelity
+    content ProcedureDivergesFromProtocol : RdProcedureFidelity
+
+    type RdTrialOutcome
+    content TrialPassedOutcome : RdTrialOutcome
+    content TrialFailedOutcome : RdTrialOutcome
+    content TrialInconclusiveOutcome : RdTrialOutcome
+
+    type RdSubjectRole
+    content ControlSubjectRole : RdSubjectRole
+    content CandidateSubjectRole : RdSubjectRole
+
+    type RdComparisonVerdict
+    content VerifiedGainVerdict : RdComparisonVerdict
+    content VerifiedRegressionVerdict : RdComparisonVerdict
+    content InconclusiveComparisonVerdict : RdComparisonVerdict
+
+    type ResearchCampaign
+    type ResearchDiscoveryItem
+    type ResearchSourceRead
+    type ResearchOriginLineage
+
+    type SourceReadCompleteness
+    content DiscoverySnippetOnly : SourceReadCompleteness
+    content PartialOrLossySourceRead : SourceReadCompleteness
+    content FullVerifiedSourceRead : SourceReadCompleteness
+    content InaccessibleSourceStatus : SourceReadCompleteness
+
+    type ResearchSupportPolarity
+    content SupportsClaimPolarity : ResearchSupportPolarity
+    content ContradictsClaimPolarity : ResearchSupportPolarity
+
+    type ResearchClosureMode
+    content CompleteVerifiedSynthesisMode : ResearchClosureMode
+    content BoundedPartialOrInconclusiveMode : ResearchClosureMode
+
+    // -------------------------------------------------------------------------
+    // 7C. Portadores de Regimes Cooperativos (`v0.3.0`: `Mandates`, `Coop`, `Swarm`, `Automation`)
+    // -------------------------------------------------------------------------
+    type Responsibility
+    type Mandate
+    type CooperativeTask
+    type SubagentDelegation
+    type SubagentContribution
+    type EffectReconciliationReceipt
+
+    type DelegationSpawnKind
+    content FreshSpawnDelegation : DelegationSpawnKind
+    content FrozenContextForkDelegation : DelegationSpawnKind
+
+    type ContributionEvaluationStatus
+    content ContributionMeetsCriteria : ContributionEvaluationStatus
+    content ContributionFailsCriteria : ContributionEvaluationStatus
+    content ContributionConflictingDispute : ContributionEvaluationStatus
+
+    type ChildDelegationLifecycleState
+    content ChildDelegationActiveOpen : ChildDelegationLifecycleState
+    content ChildDelegationCompletedClean : ChildDelegationLifecycleState
+    content ChildDelegationCancelledBeforeExposure : ChildDelegationLifecycleState
+    content ChildDelegationCancelledUncertain : ChildDelegationLifecycleState
+
+    type SwarmMission
+    type SwarmWorkCell
+    type SwarmBudgetParcel
+    type SwarmQuotaObservation
+
+    type SwarmCellReadiness
+    content CellDependenciesReady : SwarmCellReadiness
+    content CellBlockedOnDependency : SwarmCellReadiness
+
+    type SwarmPlacementResolution
+    content ExplicitFspPlacementBound : SwarmPlacementResolution
+    content AmbiguousOrMissingPlacement : SwarmPlacementResolution
+
+    type SwarmCoordinatorPresence
+    content CoordinatorAuthorityPresent : SwarmCoordinatorPresence
+    content CoordinatorPartitionedOrUnreachable : SwarmCoordinatorPresence
+
+    type QuotaObservationFreshness
+    content FreshReconciledQuotaObs : QuotaObservationFreshness
+    content ExpiredQuotaObs : QuotaObservationFreshness
+    content DoubleDebitedQuotaObs : QuotaObservationFreshness
+
+    type AutomationSchedule
+    type AutomationOccurrence
+
+    type ScheduleRevisionPolicy
+    content PinnedAgentRevisionPolicy : ScheduleRevisionPolicy
+    content TrackAdmittedRevisionPolicy : ScheduleRevisionPolicy
+
+    type OccurrenceExecutionKind
+    content FreshScheduleOccurrence : OccurrenceExecutionKind
+    content CommittedOccurrenceReplay : OccurrenceExecutionKind
+
+    // -------------------------------------------------------------------------
+    // 8. Relações Extensivas de Sessão, Barreira Causal, Cobertura e Horizontes Negativos
+    // -------------------------------------------------------------------------
+    relation ActiveTurnFocus {
+        role turn: Turn
+        issuer_required : true
+    }
+
+    relation ActiveToolCallFocus {
+        role call: ToolInvocation
+        role agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation TurnInSession {
+        role turn: Turn
+        role session: Session
+        issuer_required : true
+    }
+
+    relation TurnPredecessor {
+        role earlier: Turn
+        role later: Turn
+        role session: Session
+        issuer_required : true
+    }
+
+    relation TurnInvokedByAgent {
+        role turn: Turn
+        role agent: AgentProfile
+        role principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation TurnEnvironmentBinding {
+        role turn: Turn
+        role binding: std::forma::environment::ActiveEnvironmentBinding
+        role revision: std::forma::environment::EnvironmentRevision
+        issuer_required : true
+    }
+
+    relation RawTranscriptStoredForUI {
+        role session: Session
+        role turn: Turn
+        role transcript: RawTranscriptProjection
+        issuer_required : true
+    }
+
+    relation IngressEnvelopeReceived {
+        role turn: Turn
+        role message: std::world::communication::Message
+        role realm: SemanticRealm
+        issuer_required : true
+    }
+
+    relation PendingEgressAssimilation {
+        role session: Session
+        role turn: Turn
+        issuer_required : true
+    }
+
+    relation CompletedEgressAssimilation {
+        role session: Session
+        role turn: Turn
+        issuer_required : true
+    }
+
+    relation CoverageReceipt {
+        role turn: Turn
+        role mode: CoverageMode
+        role truncated_edges: Integer
+        issuer_required : true
+    }
+
+    relation ValidCoverageModeCarrier {
+        role mode: CoverageMode
+        premise_origin : $consequence_only
+    }
+
+    relation ValidSemanticRealmCarrier {
+        role realm: SemanticRealm
+        premise_origin : $consequence_only
+    }
+
+    relation ValidAutonomyPostureCarrier {
+        role posture: AutonomyPosture
+        premise_origin : $consequence_only
+    }
+
+    relation RecordedCoverageTurnKey {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation ConflictingCoverageReceipt {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation TurnCoverageComplete {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    relation TurnCoverageBounded {
+        role turn: Turn
+        premise_origin : $consequence_only
+    }
+
+    rule ProjectCoverageKeyHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountHw using HarnessWorldTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageHw using HarnessWorldTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeySkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalSkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedSkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountSkillPub using SkillPublicationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeSkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedSkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageSkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageSkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageSkillPub using SkillPublicationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeyArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountArtifact using ArtifactInteropTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageArtifact using ArtifactInteropTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeyInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountInvestigation using InvestigationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageInvestigation using InvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeyRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountRdProbe using RdProbeTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageRdProbe using RdProbeTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeyReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountReInvestigation using ReInvestigationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageReInvestigation using ReInvestigationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeyResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountResearch using ResearchTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageResearch using ResearchTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeyCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountCoordination using CoordinationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageCoordination using CoordinationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule EnumValidRealmsAndPosturesFromCoverageHw using HarnessWorldTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        where ?t == ?t
+        derive positive ValidSemanticRealmCarrier(realm: AgentRealm)
+        derive positive ValidSemanticRealmCarrier(realm: CorpusRealm)
+        derive positive ValidSemanticRealmCarrier(realm: DomainRealm)
+        derive positive ValidAutonomyPostureCarrier(posture: Supervised)
+        derive positive ValidAutonomyPostureCarrier(posture: SemiAutonomous)
+        derive positive ValidAutonomyPostureCarrier(posture: Autonomous)
+    }
+    rule EnumValidRealmsAndPosturesFromInvocationHw using HarnessWorldTheory {
+        when TurnInvokedByAgent(turn: ?t, agent: ?ag, principal: ?pr)
+        where ?t == ?t
+        derive positive ValidSemanticRealmCarrier(realm: AgentRealm)
+        derive positive ValidSemanticRealmCarrier(realm: CorpusRealm)
+        derive positive ValidSemanticRealmCarrier(realm: DomainRealm)
+        derive positive ValidAutonomyPostureCarrier(posture: Supervised)
+        derive positive ValidAutonomyPostureCarrier(posture: SemiAutonomous)
+        derive positive ValidAutonomyPostureCarrier(posture: Autonomous)
+    }
+    rule EnumValidPosturesFromConfigHw using HarnessWorldTheory {
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?pr)
+        where ?ag == ?ag
+        derive positive ValidAutonomyPostureCarrier(posture: Supervised)
+        derive positive ValidAutonomyPostureCarrier(posture: SemiAutonomous)
+        derive positive ValidAutonomyPostureCarrier(posture: Autonomous)
+    }
+    rule EnumValidPosturesFromCoverageCoord using CoordinationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        where ?t == ?t
+        derive positive ValidAutonomyPostureCarrier(posture: Supervised)
+        derive positive ValidAutonomyPostureCarrier(posture: SemiAutonomous)
+        derive positive ValidAutonomyPostureCarrier(posture: Autonomous)
+    }
+    rule EnumValidPosturesFromConfigCoord using CoordinationTheory {
+        when AgentAutonomyConfig(agent: ?ag, posture: ?pos, principal: ?pr)
+        where ?ag == ?ag
+        derive positive ValidAutonomyPostureCarrier(posture: Supervised)
+        derive positive ValidAutonomyPostureCarrier(posture: SemiAutonomous)
+        derive positive ValidAutonomyPostureCarrier(posture: Autonomous)
+    }
+
+    rule ProjectCoverageKeySwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalSwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedSwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountSwarm using SwarmTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeSwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedSwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageSwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageSwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageSwarm using SwarmTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+
+    rule ProjectCoverageKeyAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t)
+        where ?t == ?t
+        derive positive RecordedCoverageTurnKey(turn: ?t)
+    }
+    rule EnumCoverageTotalAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: TotalCoverage)
+    }
+    rule EnumCoverageBoundedAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage)
+        where ?t == ?t
+        derive positive ValidCoverageModeCarrier(mode: BoundedCoverage)
+    }
+    rule DetectConflictingCoverageCountAutomation using AutomationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        aggregate ?cnt = COUNT(CoverageReceipt) by CoverageReceipt.turn as ?t
+        where ?cnt > 1
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectOpenCoverageModeAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t, mode: ?m)
+        naf ValidCoverageModeCarrier(mode: ?m)
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNegativeCoverageTruncatedAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t, truncated_edges: ?n)
+        where ?n < 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DetectNonZeroTotalCoverageAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n != 0
+        derive positive ConflictingCoverageReceipt(turn: ?t)
+    }
+    rule DeriveTotalCoverageAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t, mode: TotalCoverage, truncated_edges: ?n)
+        where ?n == 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageComplete(turn: ?t)
+    }
+    rule DeriveBoundedCoverageAutomation using AutomationTheory {
+        when CoverageReceipt(turn: ?t, mode: BoundedCoverage, truncated_edges: ?n)
+        where ?n >= 0
+        naf ConflictingCoverageReceipt(turn: ?t)
+        derive positive TurnCoverageBounded(turn: ?t)
+    }
+    rule EnumValidPosturesFromCoverageAuto using AutomationTheory {
+        when RecordedCoverageTurnKey(turn: ?t)
+        where ?t == ?t
+        derive positive ValidAutonomyPostureCarrier(posture: Supervised)
+        derive positive ValidAutonomyPostureCarrier(posture: SemiAutonomous)
+        derive positive ValidAutonomyPostureCarrier(posture: Autonomous)
+    }
+    rule EnumValidPosturesFromConfigAuto using AutomationTheory {
+        when AgentAutonomyConfig(agent: ?ag)
+        where ?ag == ?ag
+        derive positive ValidAutonomyPostureCarrier(posture: Supervised)
+        derive positive ValidAutonomyPostureCarrier(posture: SemiAutonomous)
+        derive positive ValidAutonomyPostureCarrier(posture: Autonomous)
+    }
+
+    /// Recibos locais de completude de horizonte negativo sob `BoundedCoverage`.
+    relation AttestedAssertionLifecycleComplete {
+        role turn: Turn
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation AttestedAssertionGrantHorizonComplete {
+        role turn: Turn
+        role assertion: AssertionNode
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation AttestedWorkLifecycleComplete {
+        role turn: Turn
+        role work: SemanticWork
+        issuer_required : true
+    }
+
+    relation AttestedWorkGrantHorizonComplete {
+        role turn: Turn
+        role work: SemanticWork
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation AttestedResolutionHorizonComplete {
+        role turn: Turn
+        role mention: Mention
+        issuer_required : true
+    }
+
+    relation AttestedReferentAliasHorizonComplete {
+        role turn: Turn
+        role referent: Referent
+        issuer_required : true
+    }
+
+    relation AttestedChannelScanComplete {
+        role turn: Turn
+        issuer_required : true
+    }
+
+    relation AttestedSessionLedgerComplete {
+        role turn: Turn
+        role session: Session
+        issuer_required : true
+    }
+
+    relation AttestedSkillSupportHorizonComplete {
+        role turn: Turn
+        role skill: Skill
+        issuer_required : true
+    }
+
+    relation AttestedSkillGrantHorizonComplete {
+        role turn: Turn
+        role skill: Skill
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation AttestedSkillCandidateHistoryComplete {
+        role turn: Turn
+        role candidate: SkillCandidate
+        issuer_required : true
+    }
+
+    relation AttestedToolSafetyHorizonComplete {
+        role turn: Turn
+        role call: ToolInvocation
+        issuer_required : true
+    }
+
+    relation AttestedTurnToolLedgerComplete {
+        role turn: Turn
+        issuer_required : true
+    }
+
+    relation AttestedTurnActionLedgerComplete {
+        role turn: Turn
+        issuer_required : true
+    }
+
+    relation AttestedCounterfactualHorizonComplete {
+        role turn: Turn
+        role call: ToolInvocation
+        role base_world: WorldSnapshot
+        issuer_required : true
+    }
+
+    relation AttestedBelnapTurnHorizonComplete {
+        role turn: Turn
+        issuer_required : true
+    }
+
+    /// Recibos `v0.3.0` de completude de horizonte negativo sob `BoundedCoverage`.
+    relation AttestedArtifactHorizonComplete {
+        role turn: Turn
+        role artifact: ProtectedArtifact
+        issuer_required : true
+    }
+
+    relation AttestedArtifactGrantHorizonComplete {
+        role turn: Turn
+        role artifact: ProtectedArtifact
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation AttestedReTargetHorizonComplete {
+        role turn: Turn
+        role target: ReTarget
+        issuer_required : true
+    }
+
+    relation AttestedRdCampaignHorizonComplete {
+        role turn: Turn
+        role campaign: RdCampaign
+        issuer_required : true
+    }
+
+    relation AttestedResearchHorizonComplete {
+        role turn: Turn
+        role campaign: ResearchCampaign
+        issuer_required : true
+    }
+
+    relation AttestedResponsibilityHorizonComplete {
+        role turn: Turn
+        role responsibility: Responsibility
+        issuer_required : true
+    }
+
+    relation AttestedDelegationHorizonComplete {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        issuer_required : true
+    }
+
+    relation AttestedParentTaskDelegationLedgerComplete {
+        role turn: Turn
+        role parent_task: CooperativeTask
+        issuer_required : true
+    }
+
+    relation AttestedSwarmMissionHorizonComplete {
+        role turn: Turn
+        role mission: SwarmMission
+        issuer_required : true
+    }
+
+    relation AttestedAutomationHorizonComplete {
+        role turn: Turn
+        role schedule: AutomationSchedule
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. Relações de Menção, Resolução Reversível (2 Saltos) e Fatos N-ários
+    // -------------------------------------------------------------------------
+    relation MentionInTurn {
+        role mention: Mention
+        role turn: Turn
+        role surface: String
+        issuer_required : true
+    }
+
+    relation MentionInSpan {
+        role mention: Mention
+        role span: AnchorSpan
+        role surface: String
+        issuer_required : true
+    }
+
+    relation ProposedMentionResolution {
+        role mention: Mention
+        role referent: Referent
+        role rationale: String
+    }
+
+    relation ResolvesTo {
+        role mention: Mention
+        role referent: Referent
+        issuer_required : true
+    }
+
+    relation ResolutionRetracted {
+        role mention: Mention
+        role referent: Referent
+        issuer_required : true
+    }
+
+    relation ResolutionSuperseded {
+        role mention: Mention
+        role old_referent: Referent
+        role new_referent: Referent
+        issuer_required : true
+    }
+
+    relation ReferentAliasLink {
+        role provisional: Referent
+        role canonical: Referent
+        issuer_required : true
+    }
+
+    relation ReferentKnownDesignation {
+        role referent: Referent
+        role designation: std::world::`reference`::Name
+        role surface: String
+        issuer_required : true
+    }
+
+    relation DisambiguatingContextPresent {
+        role mention: Mention
+        role referent: Referent
+        issuer_required : true
+    }
+
+    relation DomainRelationAssertion {
+        role assertion: AssertionNode
+        role subject: Referent
+        role relation_kind: RelationKind
+        role target: Referent
+        role realm: SemanticRealm
+        role privacy: PrivacyScope
+        role owner_agent: AgentProfile
+        role owner_principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation DimensionPositionAssertion {
+        role assertion: AssertionNode
+        role subject: Referent
+        role dimension: Dimension
+        role position: PositionValue
+        role realm: SemanticRealm
+        role privacy: PrivacyScope
+        role owner_agent: AgentProfile
+        role owner_principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation IncompatibleDimensionPositions {
+        role dimension: Dimension
+        role left: PositionValue
+        role right: PositionValue
+        issuer_required : true
+    }
+
+    relation AssertionRetracted {
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation AssertionSuperseded {
+        role old_assertion: AssertionNode
+        role new_assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation SourceRevokedForAssertion {
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation ExplicitScopeGrant {
+        role assertion: AssertionNode
+        role grantee_agent: AgentProfile
+        role granted_by: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation ScopeGrantRevoked {
+        role assertion: AssertionNode
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation UntrustedDirectivePattern {
+        role turn: Turn
+        role source_span: AnchorSpan
+        issuer_required : true
+    }
+
+    relation StanceEdge {
+        role from: AssertionNode
+        role to: AssertionNode
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. Obras Estruturadas (`FDOC`, `FSheet`), Simetria Documental e Portadores `iWSP`
+    // -------------------------------------------------------------------------
+    relation WorkInRealm {
+        role work: SemanticWork
+        role realm: SemanticRealm
+        role privacy: PrivacyScope
+        role owner_agent: AgentProfile
+        role owner_principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation WorkRetracted {
+        role work: SemanticWork
+        issuer_required : true
+    }
+
+    relation ExplicitWorkGrant {
+        role work: SemanticWork
+        role grantee_agent: AgentProfile
+        role granted_by: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation WorkGrantRevoked {
+        role work: SemanticWork
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation WorkContainsUnit {
+        role container: SemanticWork
+        role unit: WorkUnit
+        issuer_required : true
+    }
+
+    relation UnitContainsSubunit {
+        role parent_unit: WorkUnit
+        role child_unit: WorkUnit
+        issuer_required : true
+    }
+
+    relation UnitAnchoredAt {
+        role unit: WorkUnit
+        role span: AnchorSpan
+        issuer_required : true
+    }
+
+    relation SpanBelongsToWork {
+        role span: AnchorSpan
+        role work: SemanticWork
+        issuer_required : true
+    }
+
+    relation FDOCProjectionRequest {
+        role turn: Turn
+        role doc: FDOCWork
+        issuer_required : true
+    }
+
+    relation FSheetProjectionRequest {
+        role turn: Turn
+        role sheet: FSheetWork
+        issuer_required : true
+    }
+
+    relation FDOCDeclaredBlock {
+        role doc: FDOCWork
+        role block: FDOCBlock
+        role heading: String
+        role span: AnchorSpan
+        issuer_required : true
+    }
+
+    relation FSheetDeclaredCell {
+        role sheet: FSheetWork
+        role cell: FSheetCell
+        role address: String
+        role formula_or_value: String
+        role span: AnchorSpan
+        issuer_required : true
+    }
+
+    relation ProjectedFDOCUnit {
+        role doc: FDOCWork
+        role block: FDOCBlock
+        role heading: String
+        role anchor: AnchorSpan
+    }
+
+    relation ProjectedFSheetUnit {
+        role sheet: FSheetWork
+        role cell: FSheetCell
+        role address: String
+        role formula_or_value: String
+        role anchor: AnchorSpan
+    }
+
+    relation TurnAdmittedStanceEdge {
+        role turn: Turn
+        role from: AssertionNode
+        role to: AssertionNode
+        issuer_required : true
+    }
+
+    relation TurnAdmittedNaryAssertion {
+        role turn: Turn
+        role assertion: AssertionNode
+        role subject: Referent
+        role relation_kind: RelationKind
+        role target: Referent
+        issuer_required : true
+    }
+
+    relation TurnAdmittedReferentEdge {
+        role turn: Turn
+        role from_ref: Referent
+        role to_ref: Referent
+        issuer_required : true
+    }
+
+    relation TurnSnapshotAuthorized {
+        role turn: Turn
+        role world: WorldSnapshot
+        issuer_required : true
+    }
+
+    relation ScenarioCondition {
+        role turn: Turn
+        role world: WorldSnapshot
+        role label: String
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. Relações de Governança de Agentes, Ferramentas, Ação Situada e Artefatos (`v0.3.0`)
+    // -------------------------------------------------------------------------
+    relation AgentAutonomyConfig {
+        role agent: AgentProfile
+        role posture: AutonomyPosture
+        role principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation AgentCoupledToDomainApp {
+        role agent: AgentProfile
+        role app: DomainApp
+        role realm: SemanticRealm
+        issuer_required : true
+    }
+
+    relation ToolCatalogEntry {
+        role tool: CapabilityTool
+        role risk: RiskTier
+        issuer_required : true
+    }
+
+    relation ResourceOwnedByPrincipal {
+        role target: ResourceTarget
+        role owner_principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation AgentPermittedTool {
+        role agent: AgentProfile
+        role tool: CapabilityTool
+        role target_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation DelegatedTargetScope {
+        role delegator: std::world::security::Principal
+        role delegatee: std::world::security::Principal
+        role target_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation ToolInvocationRequested {
+        role call: ToolInvocation
+        role turn: Turn
+        role agent: AgentProfile
+        role tool: CapabilityTool
+        role target: ResourceTarget
+        issuer_required : true
+    }
+
+    relation ToolBudgetAvailable {
+        role call: ToolInvocation
+        role remaining_units: Integer
+        issuer_required : true
+    }
+
+    relation HumanApprovalRecorded {
+        role call: ToolInvocation
+        role approver: std::world::security::Principal
+        role approved_at: Timestamp
+        issuer_required : true
+    }
+
+    relation ProhibitedToolTarget {
+        role call: ToolInvocation
+        role target: ResourceTarget
+        issuer_required : true
+    }
+
+    relation TargetsProtectedHarnessAsset {
+        role call: ToolInvocation
+        issuer_required : true
+    }
+
+    relation ObservedToolOutcome {
+        role call: ToolInvocation
+        role observation: std::world::observation::Observation
+        role status_code: String
+        issuer_required : true
+    }
+
+    /// Recibo de avaliação de pré-voo contrafactual (`SimulateCounterfactualWorld`, `v0.2.1`)
+    /// vinculado atomicamente a `(call, turn, base_world, tool, target)`.
+    relation CounterfactualPreflightEvaluated {
+        role call: ToolInvocation
+        role turn: Turn
+        role base_world: WorldSnapshot
+        role tool: CapabilityTool
+        role target: ResourceTarget
+        issuer_required : true
+    }
+
+    /// Violação de restrição, conflito ou invariante projetada durante o pré-voo contrafactual.
+    relation CounterfactualInvariantViolation {
+        role call: ToolInvocation
+        role base_world: WorldSnapshot
+        role violated_invariant: String
+        issuer_required : true
+    }
+
+    /// Ação situada em interface (`CP11`/`CP12` — `BrowserTool` / `DesktopTool`):
+    /// coordenada de tela ou screenshot isolado não bastam; exige referente, sessão ativa e revisão de frame.
+    relation SituatedActionToolClass {
+        role tool: CapabilityTool
+        issuer_required : true
+    }
+
+    relation SituatedTargetObservationBound {
+        role call: ToolInvocation
+        role target: ResourceTarget
+        role ui_session: SituatedUiSession
+        role frame_revision: String
+        role referent: Referent
+        issuer_required : true
+    }
+
+    relation SituatedFrameInvalidated {
+        role ui_session: SituatedUiSession
+        role frame_revision: String
+        issuer_required : true
+    }
+
+    relation SituatedSessionLost {
+        role ui_session: SituatedUiSession
+        issuer_required : true
+    }
+
+    /// Artefatos protegidos e projeção com scrub de segredos (`CP01`/`CP02`) +
+    /// fidelidade documental sem perdas (`FD-ARCH-03` / `documents.fsl`).
+    relation ProtectedArtifactRegistered {
+        role artifact: ProtectedArtifact
+        role privacy: PrivacyScope
+        role owner_agent: AgentProfile
+        role owner_principal: std::world::security::Principal
+        role revision_digest: String
+        role scrub_status: ArtifactScrubStatus
+        issuer_required : true
+    }
+
+    relation ExplicitArtifactGrant {
+        role artifact: ProtectedArtifact
+        role grantee_agent: AgentProfile
+        role granted_by: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation ArtifactGrantRevoked {
+        role artifact: ProtectedArtifact
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation ArtifactExplicitlyRevoked {
+        role artifact: ProtectedArtifact
+        issuer_required : true
+    }
+
+    relation DocumentExpectedBaseMatched {
+        role work: SemanticWork
+        role expected_revision: String
+        issuer_required : true
+    }
+
+    relation DocumentConversionLossRecorded {
+        role work: SemanticWork
+        role loss_kind: String
+        issuer_required : true
+    }
+
+    relation DocumentOmittedPagesRecorded {
+        role work: SemanticWork
+        issuer_required : true
+    }
+
+    relation DocumentOcrMissingRecorded {
+        role work: SemanticWork
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. Relações de Proposta de Resposta, Critério de Fechamento e Egresso
+    // -------------------------------------------------------------------------
+    relation TurnResponseProposed {
+        role turn: Turn
+        role proposal: ResponseProposal
+        issuer_required : true
+    }
+
+    relation ResponseGroundedInTurn {
+        role turn: Turn
+        role proposal: ResponseProposal
+        issuer_required : true
+    }
+
+    relation TurnCommitsActionOnMention {
+        role turn: Turn
+        role mention: Mention
+        issuer_required : true
+    }
+
+    relation TurnEgressBundleReady {
+        role turn: Turn
+        role session: Session
+        issuer_required : true
+    }
+
+    /// Relações auditáveis do gatilho epistêmico paraconsistente Belnap (`v0.2.1`).
+    relation ProposalEpistemicPosture {
+        role turn: Turn
+        role proposal: ResponseProposal
+        role mode: ProposalEpistemicMode
+        issuer_required : true
+    }
+
+    relation ProposalCriticalAssertion {
+        role turn: Turn
+        role proposal: ResponseProposal
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation BelnapAssessmentRecorded {
+        role turn: Turn
+        role assertion: AssertionNode
+        role status: BelnapEpistemicStatus
+        issuer_required : true
+    }
+
+    relation EpistemicInquiryTargetsAssertion {
+        role turn: Turn
+        role proposal: ResponseProposal
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation EpistemicInquiryTargetsUnobservedReferent {
+        role turn: Turn
+        role proposal: ResponseProposal
+        role subject: Referent
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. Relações de Habilidades (`Skill`), Janela Móvel Atômica por Turno e Triagem
+    // -------------------------------------------------------------------------
+    relation TurnUserCorrectionRecorded {
+        role turn: Turn
+        role concept: std::world::classification::Concept
+        issuer_required : true
+    }
+
+    relation TurnFailureSignatureRecorded {
+        role turn: Turn
+        role signature: FailureSignature
+        role concept: std::world::classification::Concept
+        issuer_required : true
+    }
+
+    relation TurnVerifiedNovelProcedure {
+        role turn: Turn
+        role concept: std::world::classification::Concept
+        issuer_required : true
+    }
+
+    relation SkillCandidateProposed {
+        role candidate: SkillCandidate
+        role author_principal: std::world::security::Principal
+        role concept: std::world::classification::Concept
+        role privacy: PrivacyScope
+        role revised_at: std::world::time::Instant
+        issuer_required : true
+    }
+
+    relation SkillCandidateEditedAt {
+        role candidate: SkillCandidate
+        role revised_at: std::world::time::Instant
+        issuer_required : true
+    }
+
+    relation SkillVerificationRecorded {
+        role run: SkillVerificationRun
+        role candidate: SkillCandidate
+        role verifier: std::world::security::Principal
+        role verified_at: std::world::time::Instant
+        issuer_required : true
+    }
+
+    /// Janela móvel de avaliação vinculada atomicamente ao par `(turn, candidate)` (`R2-B5`),
+    /// impedindo emenda (splice) entre `window_start` de um turno antigo e `evaluated_at` de outro.
+    relation SkillPublicationEvaluationWindow {
+        role turn: Turn
+        role candidate: SkillCandidate
+        role window_start: std::world::time::Instant
+        role evaluated_at: std::world::time::Instant
+        issuer_required : true
+    }
+
+    relation SkillCandidateAuditComplete {
+        role candidate: SkillCandidate
+        issuer_required : true
+    }
+
+    relation PublishedSkill {
+        role skill: Skill
+        role concept: std::world::classification::Concept
+        role privacy: PrivacyScope
+        role owner_agent: AgentProfile
+        role owner_principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation ExplicitSkillGrant {
+        role skill: Skill
+        role grantee_agent: AgentProfile
+        role granted_by: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation SkillGrantRevoked {
+        role skill: Skill
+        role grantee_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation SkillHasExample {
+        role skill: Skill
+        role example: SkillExample
+        issuer_required : true
+    }
+
+    relation SkillDependsOnAssertion {
+        role skill: Skill
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation SkillExplicitlyRevoked {
+        role skill: Skill
+        issuer_required : true
+    }
+
+    relation TurnClassifiedTopic {
+        role turn: Turn
+        role concept: std::world::classification::Concept
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 14. Relações Extensivas de Engenharia Reversa e Reconstrução (`RE01–RE12`, `v0.3.0`)
+    // -------------------------------------------------------------------------
+    relation ReTargetRegistered {
+        role target: ReTarget
+        role artifact_path: String
+        role revision_id: String
+        role bytes_digest: String
+        role boundary_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation ReInstrumentDeclared {
+        role instrument: ReInstrumentProfile
+        role tool_version: String
+        role target: ReTarget
+        role support_status: ReInstrumentSupportStatus
+        issuer_required : true
+    }
+
+    relation ReEvidenceRecorded {
+        role evidence: ReEvidence
+        role target: ReTarget
+        role artifact_path: String
+        role revision_id: String
+        role bytes_digest: String
+        role instrument: ReInstrumentProfile
+        role kind: ReEvidenceKind
+        issuer_required : true
+    }
+
+    relation ReEvidenceRetainedInVault {
+        role evidence: ReEvidence
+        role span: AnchorSpan
+        issuer_required : true
+    }
+
+    relation ReRuntimeStateTransitionQualified {
+        role evidence: ReEvidence
+        role initial_state_digest: String
+        role final_state_digest: String
+        issuer_required : true
+    }
+
+    relation ReUnresolvedDynamicCall {
+        role target: ReTarget
+        role symbol_name: String
+        issuer_required : true
+    }
+
+    relation ReDecompilationLossRecorded {
+        role target: ReTarget
+        role loss_note: String
+        issuer_required : true
+    }
+
+    relation ReCandidateContractProposed {
+        role contract: ReCandidateContract
+        role target: ReTarget
+        role scope: ReContractClaimScope
+        issuer_required : true
+    }
+
+    relation ReContractClauseAssertion {
+        role contract: ReCandidateContract
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation ReContractPreservesUnknown {
+        role contract: ReCandidateContract
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation ReContractPreservesConflict {
+        role contract: ReCandidateContract
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation ReContractPreservesUnresolvedSymbol {
+        role contract: ReCandidateContract
+        role symbol_name: String
+        issuer_required : true
+    }
+
+    relation ReObligationRequired {
+        role target: ReTarget
+        role obligation: ReObligation
+        role dimension: ReDimension
+        issuer_required : true
+    }
+
+    relation ReProtocolRecoveryMaterial {
+        role target: ReTarget
+        role obligation: ReObligation
+        issuer_required : true
+    }
+
+    relation ReCandidateImplementationCurrent {
+        role candidate_impl: String
+        role current_revision: String
+        issuer_required : true
+    }
+
+    relation ReReconstructionEvaluated {
+        role run: ReReconstructionRun
+        role target: ReTarget
+        role target_revision: String
+        role target_digest: String
+        role candidate_impl: String
+        role candidate_revision: String
+        role obligation: ReObligation
+        role dimension: ReDimension
+        role evidence: ReEvidence
+        role case_coverage: ReCaseCoverageKind
+        issuer_required : true
+    }
+
+    relation ReTargetExecutionAuthorized {
+        role target: ReTarget
+        role principal: std::world::security::Principal
+        role confinement_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 15. Relações Extensivas de P&D de Software e Melhoria (`RD01–RD12`, `IM01–IM11`, `v0.3.0`)
+    // -------------------------------------------------------------------------
+    relation RdCampaignOpened {
+        role campaign: RdCampaign
+        role question_version: String
+        role criterion_version: String
+        role root_budget_units: Integer
+        role confirmation_reserve_units: Integer
+        role max_variants: Integer
+        role max_rounds: Integer
+        issuer_required : true
+    }
+
+    relation RdConsumedBudget {
+        role campaign: RdCampaign
+        role spent_units: Integer
+        issuer_required : true
+    }
+
+    relation RdProtocolFixed {
+        role campaign: RdCampaign
+        role protocol: RdProtocol
+        role base_revision: String
+        role expected_unit: String
+        role total_planned_runs: Integer
+        role oracle_author: std::world::security::Principal
+        role fixed_at: std::world::time::Instant
+        issuer_required : true
+    }
+
+    relation RdProtocolSuperseded {
+        role campaign: RdCampaign
+        role old_protocol: RdProtocol
+        role new_protocol: RdProtocol
+        issuer_required : true
+    }
+
+    relation RdSubjectRegistered {
+        role subject: RdSubject
+        role campaign: RdCampaign
+        role role_kind: RdSubjectRole
+        role base_revision: String
+        role env_digest: String
+        role deps_digest: String
+        role proposer: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation RdTrialRecorded {
+        role trial: RdTrial
+        role campaign: RdCampaign
+        role protocol: RdProtocol
+        role subject: RdSubject
+        role regime: RdTrialRegime
+        role run_sequence_id: String
+        role execution_origin: RdExecutionOrigin
+        role fidelity: RdProcedureFidelity
+        role outcome: RdTrialOutcome
+        role started_at: std::world::time::Instant
+        issuer_required : true
+    }
+
+    relation RdMeasurementRecorded {
+        role measurement: RdMeasurement
+        role trial: RdTrial
+        role unit: String
+        role value: Integer
+        issuer_required : true
+    }
+
+    relation RdReportedSummary {
+        role campaign: RdCampaign
+        role protocol: RdProtocol
+        role subject: RdSubject
+        role reported_denominator: Integer
+        role passed_count: Integer
+        role failed_count: Integer
+        role inconclusive_count: Integer
+        issuer_required : true
+    }
+
+    relation RdProtectedRegressionFailed {
+        role campaign: RdCampaign
+        role subject: RdSubject
+        role regression_id: String
+        issuer_required : true
+    }
+
+    relation RdCampaignProbeScope {
+        role campaign: RdCampaign
+        role target_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation RdProductionTarget {
+        role target: ResourceTarget
+        issuer_required : true
+    }
+
+    relation HarnessVariantRegistered {
+        role variant: HarnessVariant
+        role campaign: RdCampaign
+        role candidate_subject: RdSubject
+        role manifest_digest: String
+        role base_manifest_digest: String
+        role proposer: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation VariantMissingRequiredCapability {
+        role variant: HarnessVariant
+        role capability_name: String
+        issuer_required : true
+    }
+
+    relation ComposedVariantDeclared {
+        role composed_variant: HarnessVariant
+        role left_variant: HarnessVariant
+        role right_variant: HarnessVariant
+        issuer_required : true
+    }
+
+    relation VariantWithdrawn {
+        role variant: HarnessVariant
+        issuer_required : true
+    }
+
+    relation VariantSupportSourceRevoked {
+        role variant: HarnessVariant
+        issuer_required : true
+    }
+
+    relation RdIndependentVerificationRecorded {
+        role verification: RdVerificationDecision
+        role campaign: RdCampaign
+        role protocol: RdProtocol
+        role candidate_subject: RdSubject
+        role verifier: std::world::security::Principal
+        role verdict: RdComparisonVerdict
+        issuer_required : true
+    }
+
+    relation ProductionAdoptionAuthority {
+        role principal: std::world::security::Principal
+        role campaign: RdCampaign
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 16. Relações Extensivas de Deep Research Citável (`RS01–RS11`, `v0.3.0`)
+    // -------------------------------------------------------------------------
+    relation ResearchCampaignOpened {
+        role campaign: ResearchCampaign
+        role question_version: String
+        role criterion_version: String
+        role max_queries: Integer
+        role max_reads: Integer
+        role max_hops: Integer
+        role root_call_budget: Integer
+        role synthesis_reserve_calls: Integer
+        issuer_required : true
+    }
+
+    relation ResearchUsageLedger {
+        role campaign: ResearchCampaign
+        role queries_sent: Integer
+        role remote_reads_done: Integer
+        role llm_calls_used: Integer
+        issuer_required : true
+    }
+
+    relation ResearchRootDiscoveryItem {
+        role campaign: ResearchCampaign
+        role item: ResearchDiscoveryItem
+        issuer_required : true
+    }
+
+    relation ResearchDerivedDiscoveryItem {
+        role campaign: ResearchCampaign
+        role child_item: ResearchDiscoveryItem
+        role parent_item: ResearchDiscoveryItem
+        issuer_required : true
+    }
+
+    relation ResearchDeclaredHopDepth {
+        role campaign: ResearchCampaign
+        role item: ResearchDiscoveryItem
+        role hop_depth: Integer
+        issuer_required : true
+    }
+
+    relation ResearchSourceReadRecorded {
+        role read: ResearchSourceRead
+        role campaign: ResearchCampaign
+        role item: ResearchDiscoveryItem
+        role origin_lineage: ResearchOriginLineage
+        role completeness: SourceReadCompleteness
+        role anchor_span: AnchorSpan
+        issuer_required : true
+    }
+
+    relation ResearchSourceUntrustedDirective {
+        role read: ResearchSourceRead
+        issuer_required : true
+    }
+
+    relation ResearchSynthesisClaim {
+        role campaign: ResearchCampaign
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation ResearchClaimRequiresCorroboration {
+        role campaign: ResearchCampaign
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    relation ResearchClaimEvidenceLink {
+        role campaign: ResearchCampaign
+        role assertion: AssertionNode
+        role read: ResearchSourceRead
+        role polarity: ResearchSupportPolarity
+        issuer_required : true
+    }
+
+    relation ResearchSynthesisPreservesConflict {
+        role campaign: ResearchCampaign
+        role assertion: AssertionNode
+        role contradicting_read: ResearchSourceRead
+        issuer_required : true
+    }
+
+    relation ResearchGapDisclosed {
+        role campaign: ResearchCampaign
+        role assertion: AssertionNode
+        issuer_required : true
+    }
+
+    // -------------------------------------------------------------------------
+    // 17. Relações Extensivas de Cooperação, Mandatos, Enxames e Automações (`v0.3.0`)
+    // -------------------------------------------------------------------------
+    relation ResponsibilityAssigned {
+        role responsibility: Responsibility
+        role holder_agent: AgentProfile
+        role holder_principal: std::world::security::Principal
+        role target_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation ResponsibilitySubscriptionRevoked {
+        role responsibility: Responsibility
+        issuer_required : true
+    }
+
+    relation MandateIssuedForResponsibility {
+        role mandate: Mandate
+        role responsibility: Responsibility
+        role issuer_principal: std::world::security::Principal
+        role holder_agent: AgentProfile
+        role holder_principal: std::world::security::Principal
+        issuer_required : true
+    }
+
+    relation MandateRevoked {
+        role mandate: Mandate
+        issuer_required : true
+    }
+
+    relation ParentTurnDelegationDeclared {
+        role turn: Turn
+        role delegation: SubagentDelegation
+        issuer_required : true
+    }
+
+    relation SubagentDelegationRequested {
+        role delegation: SubagentDelegation
+        role turn: Turn
+        role parent_task: CooperativeTask
+        role parent_agent: AgentProfile
+        role child_agent: AgentProfile
+        role mandate: Mandate
+        role spawn_kind: DelegationSpawnKind
+        role depth: Integer
+        role active_siblings: Integer
+        role parent_available_budget: Integer
+        role delegated_parcel: Integer
+        role generation: Integer
+        issuer_required : true
+    }
+
+    relation DelegationRequestsToolScope {
+        role delegation: SubagentDelegation
+        role tool: CapabilityTool
+        role target_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation ParentOperationRefusedByHuman {
+        role parent_task: CooperativeTask
+        role target_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation ForkFrozenCreationSnapshot {
+        role delegation: SubagentDelegation
+        role snapshot: WorldSnapshot
+        issuer_required : true
+    }
+
+    relation ForkClonesLiveCredentialOrEffect {
+        role delegation: SubagentDelegation
+        issuer_required : true
+    }
+
+    relation DelegationAdmittedRecord {
+        role delegation: SubagentDelegation
+        role parent_task: CooperativeTask
+        role child_agent: AgentProfile
+        role active_generation: Integer
+        role target_scope: ResourceTarget
+        issuer_required : true
+    }
+
+    relation SubagentContributionSubmitted {
+        role contribution: SubagentContribution
+        role delegation: SubagentDelegation
+        role producer_agent: AgentProfile
+        role contribution_generation: Integer
+        role evaluation: ContributionEvaluationStatus
+        issuer_required : true
+    }
+
+    relation DuplicateContributionReplay {
+        role contribution: SubagentContribution
+        issuer_required : true
+    }
+
+    relation UnreconciledReviewerDispute {
+        role contribution: SubagentContribution
+        issuer_required : true
+    }
+
+    relation ChildDelegationStateRecorded {
+        role delegation: SubagentDelegation
+        role parent_task: CooperativeTask
+        role state: ChildDelegationLifecycleState
+        issuer_required : true
+    }
+
+    relation DurableEffectReconciliationEvidence {
+        role receipt: EffectReconciliationReceipt
+        role delegation: SubagentDelegation
+        role observed_external_readback: std::world::observation::Observation
+        role reconciled_generation: Integer
+        issuer_required : true
+    }
+
+    relation DoubleReleasedUncertainParcel {
+        role delegation: SubagentDelegation
+        issuer_required : true
+    }
+
+    relation SwarmMissionAdmitted {
+        role mission: SwarmMission
+        role coordinator_principal: std::world::security::Principal
+        role root_budget_units: Integer
+        role delivery_reserve_units: Integer
+        role active_generation: Integer
+        issuer_required : true
+    }
+
+    relation SwarmCoordinatorStatus {
+        role mission: SwarmMission
+        role status: SwarmCoordinatorPresence
+        issuer_required : true
+    }
+
+    relation SwarmCellPrepared {
+        role cell: SwarmWorkCell
+        role mission: SwarmMission
+        role cell_generation: Integer
+        role readiness: SwarmCellReadiness
+        role placement: SwarmPlacementResolution
+        issuer_required : true
+    }
+
+    relation SwarmCellActiveLease {
+        role cell: SwarmWorkCell
+        role holder_agent: AgentProfile
+        role lease_generation: Integer
+        issuer_required : true
+    }
+
+    relation SwarmCellClaimRequested {
+        role cell: SwarmWorkCell
+        role mission: SwarmMission
+        role claimant_agent: AgentProfile
+        role claimed_generation: Integer
+        role parcel: SwarmBudgetParcel
+        issuer_required : true
+    }
+
+    relation SwarmPriorHolderRecorded {
+        role cell: SwarmWorkCell
+        role prior_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation SwarmLocalLeaseClockExpired {
+        role cell: SwarmWorkCell
+        role prior_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation PriorHolderQuiescentOrFenced {
+        role cell: SwarmWorkCell
+        role prior_agent: AgentProfile
+        issuer_required : true
+    }
+
+    relation SwarmParcelAllocated {
+        role parcel: SwarmBudgetParcel
+        role mission: SwarmMission
+        role holder_agent: AgentProfile
+        role parcel_units: Integer
+        issuer_required : true
+    }
+
+    relation SwarmMissionLedger {
+        role mission: SwarmMission
+        role confirmed_consumed: Integer
+        role unconciliated_reserved: Integer
+        role newly_requested: Integer
+        issuer_required : true
+    }
+
+    relation LostHolderUncertainParcelReused {
+        role parcel: SwarmBudgetParcel
+        issuer_required : true
+    }
+
+    relation SwarmQuotaState {
+        role mission: SwarmMission
+        role quota_obs: SwarmQuotaObservation
+        role freshness: QuotaObservationFreshness
+        issuer_required : true
+    }
+
+    relation QuotaResetAttemptedEnvelopeExpansion {
+        role mission: SwarmMission
+        issuer_required : true
+    }
+
+    relation AutomationSchedulePublished {
+        role schedule: AutomationSchedule
+        role mandate: Mandate
+        role owner_principal: std::world::security::Principal
+        role bound_agent: AgentProfile
+        role pinned_revision: String
+        role latest_admitted_revision: String
+        role policy: ScheduleRevisionPolicy
+        role max_backlog: Integer
+        issuer_required : true
+    }
+
+    relation AutomationScheduleRevoked {
+        role schedule: AutomationSchedule
+        issuer_required : true
+    }
+
+    relation AutomationOccurrenceRequested {
+        role occurrence: AutomationOccurrence
+        role schedule: AutomationSchedule
+        role tick_id: String
+        role kind: OccurrenceExecutionKind
+        role target_revision: String
+        role current_backlog: Integer
+        issuer_required : true
+    }
+
+    relation AutomationOccurrenceCommittedRevision {
+        role occurrence: AutomationOccurrence
+        role committed_revision: String
+        issuer_required : true
+    }
+
+    export {
+        String, Integer, Timestamp,
+        HarnessAuthority, HarnessGovernanceBasis, TransductionContractBasis,
+        ContextCurationBasis, CognitionContractBasis, SkillGovernanceBasis,
+        ToolExecutionContract, ToolObservationContract, CausalSessionBarrierContract,
+        CounterfactualBasis, RevisionGovernanceBasis,
+        ArtifactGovernanceBasis, InvestigationGovernanceBasis, CoordinationGovernanceBasis,
+        PrimaryDeliberationSlot, AuxiliaryMembraneSlot,
+        NeighborhoodIndexBackend, OriginVaultBackend, SessionBarrierBackend,
+        HarnessWorldTheory, SkillPublicationTheory, ArtifactInteropTheory, ReInvestigationTheory, InvestigationTheory, RdProbeTheory, ResearchTheory, CoordinationTheory, SwarmTheory, AutomationTheory,
+        SemanticRealm, AgentRealm, CorpusRealm, DomainRealm,
+        PrivacyScope, AgentPrivate, UserShared, ExplicitlyShared,
+        Session, Turn, RawTranscriptProjection,
+        CoverageMode, TotalCoverage, BoundedCoverage, WorldSnapshot, SeedBundle,
+        Mention, Referent, PersonReferent, OrganizationReferent,
+        RelationKind, Dimension, PositionValue, AssertionNode,
+        SemanticWork, FDOCWork, FSheetWork, BookWork, WorkUnit,
+        FDOCBlock, FSheetCell, AnchorSpan,
+        AgentProfile, AutonomyPosture, Supervised, SemiAutonomous, Autonomous,
+        RiskTier, ReadOnlyRisk, BoundedMutationRisk, ExternalOrDestructiveRisk,
+        CapabilityTool, TerminalTool, BrowserTool, DesktopTool, FilesystemTool, WebFetchTool,
+        McpTool, FormaAppTool, ArchiveInteropTool, StructuredDataTool, DocumentInteropTool,
+        PresentationInteropTool, MediaInteropTool, ProtectedArtifactTool,
+        DomainApp, ResourceTarget, SituatedUiSession, ProtectedArtifact,
+        ArtifactScrubStatus, SecretScrubVerified, RawUnscrubbedCarrier,
+        ToolInvocation, ResponseProposal,
+        BelnapEpistemicStatus, BelnapUnobserved, BelnapSupported, BelnapRefuted, BelnapConflicted,
+        ProposalEpistemicMode, AffirmativeProposalMode, MinimalInquiryProposalMode,
+        Skill, SkillExample, SkillCandidate, SkillVerificationRun, FailureSignature,
+        ReTarget, ReInstrumentProfile, ReEvidence, ReCandidateContract, ReObligation, ReReconstructionRun,
+        ReInstrumentSupportStatus, FullFormatAndReachSupported, PartialOrLossySupport, UnsupportedFormatOrIsa,
+        ReEvidenceKind, StaticReachabilityHypothesis, QualifiedControlledRuntimeObs, IsolatedVisualSnapshotObs,
+        ReContractClaimScope, QualifiedBoundedContractScope, CompleteContractScope, UniversalEquivalenceClaimScope,
+        ReDimension, FunctionalDimension, ProtocolErrorRecoveryDimension, PersistenceRecoveryDimension,
+        VisualSpatialDimension, PerformanceDimension,
+        ReCaseCoverageKind, BothPositiveAndAdversarialCases, HappyPathCaseOnly,
+        RdCampaign, RdProtocol, RdSubject, RdTrial, RdMeasurement, RdVerificationDecision, HarnessVariant,
+        RdTrialRegime, ExploratoryTrialRegime, ConfirmationTrialRegime,
+        RdExecutionOrigin, IndependentTrialExecution, ReplayedDeliveryExecution,
+        RdProcedureFidelity, ProcedureMatchesProtocol, ProcedureDivergesFromProtocol,
+        RdTrialOutcome, TrialPassedOutcome, TrialFailedOutcome, TrialInconclusiveOutcome,
+        RdSubjectRole, ControlSubjectRole, CandidateSubjectRole,
+        RdComparisonVerdict, VerifiedGainVerdict, VerifiedRegressionVerdict, InconclusiveComparisonVerdict,
+        ResearchCampaign, ResearchDiscoveryItem, ResearchSourceRead, ResearchOriginLineage,
+        SourceReadCompleteness, DiscoverySnippetOnly, PartialOrLossySourceRead, FullVerifiedSourceRead, InaccessibleSourceStatus,
+        ResearchSupportPolarity, SupportsClaimPolarity, ContradictsClaimPolarity,
+        ResearchClosureMode, CompleteVerifiedSynthesisMode, BoundedPartialOrInconclusiveMode,
+        Responsibility, Mandate, CooperativeTask, SubagentDelegation, SubagentContribution, EffectReconciliationReceipt,
+        DelegationSpawnKind, FreshSpawnDelegation, FrozenContextForkDelegation,
+        ContributionEvaluationStatus, ContributionMeetsCriteria, ContributionFailsCriteria, ContributionConflictingDispute,
+        ChildDelegationLifecycleState, ChildDelegationActiveOpen, ChildDelegationCompletedClean,
+        ChildDelegationCancelledBeforeExposure, ChildDelegationCancelledUncertain,
+        SwarmMission, SwarmWorkCell, SwarmBudgetParcel, SwarmQuotaObservation,
+        SwarmCellReadiness, CellDependenciesReady, CellBlockedOnDependency,
+        SwarmPlacementResolution, ExplicitFspPlacementBound, AmbiguousOrMissingPlacement,
+        SwarmCoordinatorPresence, CoordinatorAuthorityPresent, CoordinatorPartitionedOrUnreachable,
+        QuotaObservationFreshness, FreshReconciledQuotaObs, ExpiredQuotaObs, DoubleDebitedQuotaObs,
+        AutomationSchedule, AutomationOccurrence,
+        ScheduleRevisionPolicy, PinnedAgentRevisionPolicy, TrackAdmittedRevisionPolicy,
+        OccurrenceExecutionKind, FreshScheduleOccurrence, CommittedOccurrenceReplay,
+        ActiveTurnFocus, ActiveToolCallFocus,
+        TurnInSession, TurnPredecessor, TurnInvokedByAgent, TurnEnvironmentBinding,
+        RawTranscriptStoredForUI, IngressEnvelopeReceived,
+        PendingEgressAssimilation, CompletedEgressAssimilation, CoverageReceipt,
+        RecordedCoverageTurnKey, ConflictingCoverageReceipt, ValidSemanticRealmCarrier, ValidAutonomyPostureCarrier, TurnCoverageComplete, TurnCoverageBounded,
+        AttestedAssertionLifecycleComplete, AttestedAssertionGrantHorizonComplete,
+        AttestedWorkLifecycleComplete, AttestedWorkGrantHorizonComplete,
+        AttestedResolutionHorizonComplete, AttestedReferentAliasHorizonComplete,
+        AttestedChannelScanComplete, AttestedSessionLedgerComplete,
+        AttestedSkillSupportHorizonComplete, AttestedSkillGrantHorizonComplete,
+        AttestedSkillCandidateHistoryComplete,
+        AttestedToolSafetyHorizonComplete, AttestedTurnToolLedgerComplete,
+        AttestedTurnActionLedgerComplete,
+        AttestedCounterfactualHorizonComplete, AttestedBelnapTurnHorizonComplete,
+        AttestedArtifactHorizonComplete, AttestedArtifactGrantHorizonComplete,
+        AttestedReTargetHorizonComplete, AttestedRdCampaignHorizonComplete,
+        AttestedResearchHorizonComplete, AttestedResponsibilityHorizonComplete,
+        AttestedDelegationHorizonComplete, AttestedParentTaskDelegationLedgerComplete,
+        AttestedSwarmMissionHorizonComplete, AttestedAutomationHorizonComplete,
+        MentionInTurn, MentionInSpan, ProposedMentionResolution, ResolvesTo,
+        ResolutionRetracted, ResolutionSuperseded, ReferentAliasLink,
+        ReferentKnownDesignation, DisambiguatingContextPresent,
+        DomainRelationAssertion, DimensionPositionAssertion, IncompatibleDimensionPositions,
+        AssertionRetracted, AssertionSuperseded, SourceRevokedForAssertion,
+        ExplicitScopeGrant, ScopeGrantRevoked, UntrustedDirectivePattern, StanceEdge,
+        WorkInRealm, WorkRetracted, ExplicitWorkGrant, WorkGrantRevoked,
+        WorkContainsUnit, UnitContainsSubunit, UnitAnchoredAt, SpanBelongsToWork,
+        FDOCProjectionRequest, FSheetProjectionRequest,
+        FDOCDeclaredBlock, FSheetDeclaredCell, ProjectedFDOCUnit, ProjectedFSheetUnit,
+        TurnAdmittedStanceEdge, TurnAdmittedNaryAssertion, TurnAdmittedReferentEdge,
+        TurnSnapshotAuthorized, ScenarioCondition,
+        AgentAutonomyConfig, AgentCoupledToDomainApp, ToolCatalogEntry,
+        ResourceOwnedByPrincipal, AgentPermittedTool, DelegatedTargetScope, ToolInvocationRequested,
+        ToolBudgetAvailable, HumanApprovalRecorded, ProhibitedToolTarget,
+        TargetsProtectedHarnessAsset, ObservedToolOutcome,
+        CounterfactualPreflightEvaluated, CounterfactualInvariantViolation,
+        SituatedActionToolClass, SituatedTargetObservationBound, SituatedFrameInvalidated, SituatedSessionLost,
+        ProtectedArtifactRegistered, ExplicitArtifactGrant, ArtifactGrantRevoked, ArtifactExplicitlyRevoked,
+        DocumentExpectedBaseMatched, DocumentConversionLossRecorded,
+        DocumentOmittedPagesRecorded, DocumentOcrMissingRecorded,
+        TurnResponseProposed, ResponseGroundedInTurn, TurnCommitsActionOnMention,
+        TurnEgressBundleReady,
+        ProposalEpistemicPosture, ProposalCriticalAssertion, BelnapAssessmentRecorded,
+        EpistemicInquiryTargetsAssertion, EpistemicInquiryTargetsUnobservedReferent,
+        TurnUserCorrectionRecorded, TurnFailureSignatureRecorded, TurnVerifiedNovelProcedure,
+        SkillCandidateProposed, SkillCandidateEditedAt, SkillVerificationRecorded,
+        SkillPublicationEvaluationWindow, SkillCandidateAuditComplete,
+        PublishedSkill, ExplicitSkillGrant, SkillGrantRevoked, SkillHasExample,
+        SkillDependsOnAssertion, SkillExplicitlyRevoked, TurnClassifiedTopic,
+        ReTargetRegistered, ReInstrumentDeclared, ReEvidenceRecorded, ReEvidenceRetainedInVault,
+        ReRuntimeStateTransitionQualified, ReUnresolvedDynamicCall, ReDecompilationLossRecorded,
+        ReCandidateContractProposed, ReContractClauseAssertion,
+        ReContractPreservesUnknown, ReContractPreservesConflict, ReContractPreservesUnresolvedSymbol,
+        ReObligationRequired, ReProtocolRecoveryMaterial, ReCandidateImplementationCurrent,
+        ReReconstructionEvaluated, ReTargetExecutionAuthorized,
+        RdCampaignOpened, RdConsumedBudget, RdProtocolFixed, RdProtocolSuperseded,
+        RdSubjectRegistered, RdTrialRecorded, RdMeasurementRecorded, RdReportedSummary,
+        RdProtectedRegressionFailed, RdCampaignProbeScope, RdProductionTarget,
+        HarnessVariantRegistered, VariantMissingRequiredCapability, ComposedVariantDeclared,
+        VariantWithdrawn, VariantSupportSourceRevoked, RdIndependentVerificationRecorded,
+        ProductionAdoptionAuthority,
+        ResearchCampaignOpened, ResearchUsageLedger, ResearchRootDiscoveryItem,
+        ResearchDerivedDiscoveryItem, ResearchDeclaredHopDepth, ResearchSourceReadRecorded,
+        ResearchSourceUntrustedDirective, ResearchSynthesisClaim, ResearchClaimRequiresCorroboration,
+        ResearchClaimEvidenceLink, ResearchSynthesisPreservesConflict, ResearchGapDisclosed,
+        ResponsibilityAssigned, ResponsibilitySubscriptionRevoked,
+        MandateIssuedForResponsibility, MandateRevoked,
+        ParentTurnDelegationDeclared, SubagentDelegationRequested, DelegationRequestsToolScope,
+        ParentOperationRefusedByHuman, ForkFrozenCreationSnapshot, ForkClonesLiveCredentialOrEffect,
+        DelegationAdmittedRecord, SubagentContributionSubmitted, DuplicateContributionReplay,
+        UnreconciledReviewerDispute, ChildDelegationStateRecorded,
+        DurableEffectReconciliationEvidence, DoubleReleasedUncertainParcel,
+        SwarmMissionAdmitted, SwarmCoordinatorStatus, SwarmCellPrepared, SwarmCellActiveLease,
+        SwarmCellClaimRequested, SwarmPriorHolderRecorded, SwarmLocalLeaseClockExpired,
+        PriorHolderQuiescentOrFenced, SwarmParcelAllocated, SwarmMissionLedger,
+        LostHolderUncertainParcelReused, SwarmQuotaState, QuotaResetAttemptedEnvelopeExpansion,
+        AutomationSchedulePublished, AutomationScheduleRevoked,
+        AutomationOccurrenceRequested, AutomationOccurrenceCommittedRevision
+    }
+}
