@@ -98,7 +98,7 @@ exato**, não por "qualquer erro".
 Executar na raiz deste repositório. Resultados esperados (a bateria que selou v0.3.0):
 
 ```bash
-formasl check --package --locked     # 10 módulos elaborados dual (produção + referência): PASS
+formasl check --package --locked     # 20 ACCEPTED (10 módulos × 2 elaboradores dual): PASS
 formasl test --locked                # 403/403 casos (394 semânticos + 9 realização): PASS
 formasl package seal --locked        # selagem de src/*.fsl
 formasl package verify target/forma/releases/sha256:ecc4b2a9e61d3af850413d1b4fd6af2e2688fa5d5afaa9a27cedef56bcb750a1
