@@ -1,5 +1,110 @@
 # Forma Agent Harness — pacote semântico público (`forma.agent.harness` v0.3.0)
 
+## English
+
+**Forma Agent Harness — public semantic package (`forma.agent.harness` v0.3.0)**
+
+> **EN (executive summary).** This repository contains the complete, self-contained *semantic
+> structure* of the Forma autonomous agent, written in [FormaSL](https://github.com/guilhermeleste)
+> source languages: 9 production `.fsl` modules (the semantic layer — ontology, laws, governance,
+> autonomy and safety rules), 1 test-overlay `.fsl` witness package, and 9 declarative `.fsp`
+> realization plans (3 positive deployment profiles + 6 adversarial falsifiers). It was extracted
+> byte-for-byte from the private development repository (`feat/forma-agent-harness-fsl` @
+> `3a5bded53c91`) without modification, together with the package manifest, deterministic lockfile
+> and the full 403-case declarative test corpus, so that external readers can audit *exactly* the
+> artifact that the compiler seals — and re-run every gate themselves once the toolchain is
+> available. See [`docs/PROVENANCE.md`](docs/PROVENANCE.md) for cryptographic evidence of the
+> extraction and [`docs/AUDIT-GUIDE.md`](docs/AUDIT-GUIDE.md) for how to audit.
+
+This repository is the **public audit of the Forma Agent's semantic application**: everything the
+agent *means* — its world ontology, its governance laws, its evidence bearers, its autonomy
+regimes and the declarative plans that realize that meaning in the Forma platform engines — in a
+legible, verifiable and sealable language, **with no Rust implementation, UI or runtime code
+whatsoever**.
+
+## What is here
+
+| Layer | Where | What it is |
+|---|---|---|
+| **Semantic plan** (`.fsl`) | [`src/`](src/) | 9 production modules (`20.173` lines) — unified ontology, transduction membrane, context curation, cognitive regimes, governance (Law 1 + Law 2), skills, investigative regimes (RE/RD (P&D)/Variants/Research), coordination/swarms/automations and an 11-stage turn workflow. `784` relations (`577` `$consequence_only`, `204` `issuer_required`, `3` pure bearers); `0` `<open>` symbols in the sealed IR. |
+| **Realization plan** (`.fsp`) | [`plans/`](plans/) | `1.099` positive lines — `models.fsp` (binding of the 2 probabilistic slots), `local.fsp` (single-node profile, `62` `BOUND` targets), `distributed.fsp` (multi-node profile, `62` `BOUND` targets) — **plus** `94` lines in `plans/negative/`: 6 adversarial falsifiers that prove no `.fsp` plan can weaken, invent or divert the `.fsl` semantics. |
+| **Package identity** | `forma.toml`, `forma.lock`, `.forma/source-ledger.json` | Manifest v1 (`forma.agent.harness` v0.3.0, 9 roots), deterministic lockfile with `semantic-basis = f5caea8468abd391f2a6736d8c639b30d1f908a2` and `stdlib-provider-digest = sha256:7c086881…`, and the source ledger that **composes the sealing input** (the sealed digest incorporates the ledger's references; without it the seal digests a different value). |
+| **Declarative verification corpus** | [`tests/`](tests/) | 7 `.test.toml` suites, `403` cases (394 semantic + 9 realization), `9.052` injected facts — decision cases (D1–D5), `naf`/`BoundedCoverage` security, document symmetry, Law 1/Law 2 counterfactual + Belnap (scale `64×32` under `200k` gas), RE/RD/Research (`124` cases), coordination/swarms/tools (`95` cases) and `.fsp` realization. |
+| **Test witnesses** (`.fsl`) | [`fixtures/witnesses/`](fixtures/witnesses/) | Overlay package `forma.agent.harness.witnesses` v0.2.0 (`378` lines) — simultaneous multi-document (`3 FDOC`, `3 FSheet`, `3 BookWork`) and Belnap `GNN` propagation, used only by the test corpus. |
+
+## How to read this repository
+
+1. [`docs/SEMANTIC-MAP.md`](docs/SEMANTIC-MAP.md) — map of the 9 modules: what each governs, its
+   theories (`10`), laws (`Law 1` counterfactual, `Law 2` Belnap epistemic closure), tool families
+   (`13`) and security invariants.
+2. [`docs/REALIZATION.md`](docs/REALIZATION.md) — what a `.fsp` realization plan is, the 3
+   positive profiles and the 6 adversarial falsifiers, with the error codes each one proves.
+3. [`docs/AUDIT-GUIDE.md`](docs/AUDIT-GUIDE.md) — external auditor guide: what to verify,
+   command by command, invariant-by-invariant checklist, and the current state of toolchain
+   reproducibility.
+4. [`docs/PROVENANCE.md`](docs/PROVENANCE.md) — exact origin (repo, branch, commit, tree),
+   extraction method, and byte-for-byte SHA-256 manifests of every published file.
+
+## Reproducible verification (toolchain `formasl >= a2361945c`)
+
+The commands below run at the root of this repository and are the same battery that sealed the
+package in the development campaign (contract `FA-HARNESS-0.2`, closure with `PARECER: FAVORÁVEL
+PARA FECHAMENTO DA EMENDA SEMÂNTICA v0.3.0`, Round 23, `0` blockers):
+
+```bash
+# 1. Dual static verification (production elaborator + reference elaborator) — 20 ACCEPTED verdicts (10 modules × 2)
+formasl check --package --locked
+
+# 2. Complete declarative and adversarial suite — 403 cases (55 + 25 + 46 + 9 + 49 + 124 + 95)
+formasl test --locked
+
+# 3. Immutable cryptographic sealing of the production package (src/*.fsl) + read-only verification
+formasl package seal --locked
+formasl package verify target/forma/releases/sha256:ecc4b2a9e61d3af850413d1b4fd6af2e2688fa5d5afaa9a27cedef56bcb750a1
+
+# 4. Declarative .fsp realization over the sealed .fsl subject (zero domain rules in the .fsp)
+formasl realize --locked --for plans/models.fsp
+formasl realize --locked --for plans/local.fsp
+formasl realize --locked --for plans/distributed.fsp
+```
+
+> **State of external reproducibility.** The complete battery was **re-executed successfully
+> over this published tree** on 22/12/2026 with a `formasl` binary built from the commit
+> `a2361945c…` pinned by the campaign: `20/20 ACCEPTED`, `403/403 pass`, seal reproduced **byte
+> for byte** (`sha256:ecc4b2a9…`) and `verified`, `3/3` profiles `BOUND` (full evidence in
+> [`docs/PROVENANCE.md`](docs/PROVENANCE.md)). What is still missing for the independent auditor
+> to reproduce alone: the `formasl` toolchain (repository `FormaSL`) is not public; until it is,
+> Phase 2 of the guide requires a binary or access provided by the maintainer. All the audit
+> *reading* described in [`docs/AUDIT-GUIDE.md`](docs/AUDIT-GUIDE.md) — package structure,
+> lockfile digests, counts, invariants, falsifiers and the SHA-256 manifests of the extraction —
+> is verifiable **today, with no tooling at all**, just by inspecting this repository.
+
+## Scope and limits of this repository
+
+- **Contains**: only the auditable semantic structure (`.fsl`, `.fsp`), manifest, lockfile,
+  source ledger (input to the seal), witnesses and the declarative test corpus.
+- **Does not contain**: the Rust host (`forma-agent-host`), the UI, internal architecture
+  contracts (`docs/contracts/forma-agent-harness-v0.2/**`) and the runtime of the Forma
+  platform. Nothing here should be interpreted as executable implementation; it is the
+  *semantic subject* that the implementation must realize.
+- **License**: this material is published **for auditing and read-verification**. Without a
+  `LICENSE` file, all rights are reserved to the maintainer, except the permission to clone and
+  read for audit purposes.
+
+## Authorship and version
+
+- Package: `forma.agent.harness` **v0.3.0** (includes Semantic Amendments v0.2.1 — Mandatory
+  Counterfactual Preflight + Belnap Epistemic Trigger — and v0.3.0 — Full Sovereignty of the 13
+  Effector Families and of the Agent 1.0 Specialized Regimes).
+- Extracted from `guilhermeleste/forma-agent@feat/forma-agent-harness-fsl`, commit
+  `3a5bded53c91b1eb8986cc19a7479001335c105e`, tree `apps/forma-agent-harness`
+  (`c632d77952ef9c7370da4046f852a4fa9f3b7d4f`), byte for byte (see
+  [`docs/PROVENANCE.md`](docs/PROVENANCE.md)).
+
+---
+
+## Português
+
 > **EN (executive summary).** This repository contains the complete, self-contained *semantic
 > structure* of the Forma autonomous agent, written in [FormaSL](https://github.com/guilhermeleste)
 > source languages: 9 production `.fsl` modules (the semantic layer — ontology, laws, governance,

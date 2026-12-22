@@ -1,5 +1,91 @@
 # Planos de Realização — `.fsp` (contrato `FA-HARNESS-0.2` §1.4)
 
+## English
+
+**Realization Plans — `.fsp` (contract `FA-HARNESS-0.2` §1.4)**
+
+## What is a realization plan
+
+A `.fsp` **implements nothing**: it declares *which external subject realizes which semantic
+requirement already closed in the `.fsl`* — the model behind each probabilistic slot, the
+storage engine behind each theory, the effector behind each tool family, the gas bellows per
+stage. The central normative invariant, declared in the header of every plan, is:
+
+> **Zero domain rules in `.fsp`.** All semantics of eligibility, scope, conflict, autonomy,
+> skill SoD/recency and turn closure belong exclusively to `src/*.fsl`. An `.fsp` that tries to
+> *weaken*, *invent* or *divert* a requirement must be **rejected by the verifier**, not accepted
+> with a warning.
+
+This is what makes realization auditable: the link between meaning and infrastructure is a
+declarative artifact, with `BOUND`/`rejected` status determined mechanically — not a code
+convention.
+
+## The 3 positive profiles (1.099 lines)
+
+### [`plans/models.fsp`](../plans/models.fsp) — 61 lines, `4` `BOUND` targets
+Declarative binding of the agent's two only probabilistic slots:
+- `PrimaryDeliberationSlot` — receives 100% of the cognitive window of the active turn starting
+  from `TurnSeedMaterialized`; requires `curated_seed_only: true`, forbids `raw_transcript_replay`
+  and `vector_rag` (the agent is not an LLM wrapper with RAG — the seed is curated by the
+  deterministic context of `context.fsl`).
+- `AuxiliaryMembraneSlot` — internal infrastructure of the bilateral transduction, **invisible as
+  `AgentProfile`**, no `direct_tool_dispatch`, no prompt override by the operator; the only
+  operational selector is `auxiliary_model_id`.
+- + `ExecuteCognitiveTurn#ingress` and `StageAdmitPhaseBEgress` bound to the membrane bellows
+  (`max_candidate_claims_per_turn: 128`, `max_assimilated_assertions_per_turn: 64`, `200k` gas).
+
+### [`plans/local.fsp`](../plans/local.fsp) — 511 lines, `62` `BOUND` targets
+Single-node profile (local station: CLI/Desktop/SUI). `18 capabilities + 31 apps + 13 stages`
+bound to the native engines of the Forma platform: `formasl-storage` + `forma-kv-adapter`,
+`formasl-durable-operation` (DOC), `formasl-reactive` (RAC-01/02), `mrs-terminal` (MRS-08,
+Firecracker), `formasl-effect-adapter` (MRS-05), `forma-surfaces`, `formafs`/`formalake-core`,
+`fdoc`/`fdoc-corpus`, `fsheet-*`, `formalake-presentation`, `forma-continuum-runtime`,
+`forma-messaging`. Includes `94` `require`/`bind` pairs (every `.fsl` requirement has an explicit
+target — no orphan bind, no requirement without bind) and the joint group
+`LocalSessionCausalBarrierGroup` realizing `couple { phase_a_delivery, phase_b_egress }`
+(`2` members).
+
+### [`plans/distributed.fsp`](../plans/distributed.fsp) — 527 lines, `62` `BOUND` targets
+The same sealed semantic subject over the distributed mesh (`forma-kv` Raft, cluster quorum),
+**weakening or displacing not a single invariant** of the local profile: same target count
+(`18 + 31 + 13`), `105` `require`/`bind` pairs (higher density: additional quorum binding), and
+`DistributedSessionCausalBarrierGroup` in place of the local group. The local ⇄ distributed
+parity is itself an audit target: the distributed plan can never relax a `require` of the `.fsl`
+"because it is distributed".
+
+## The 6 adversarial falsifiers (94 lines, `plans/negative/`)
+
+Each negative `.fsp` file is a **deliberate attempt to violate the realization contract**; the
+verifier must reject it with the exact diagnostic code. The battery is proven in
+[`tests/realization.test.toml`](../tests/realization.test.toml) (cases `r04`–`r09`,
+`realize-status = "rejected"` + typed `diagnostic-codes`):
+
+| # | File | Attack | Proven code |
+|---|---|---|---|
+| 1 | [`weakened_requirement.fsp`](../plans/negative/weakened_requirement.fsp) | Realizing `AuxiliaryMembraneSlot`/`TerminalTool` while **omitting** mandatory confinement bindings (`candidate_statute_confinement`, `agent_profile_visibility_forbidden`, `sandbox_confinement`) | `REALIZATION_WEAKENED_REQUIREMENT` |
+| 2 | [`unauthored_group_coupling.fsp`](../plans/negative/unauthored_group_coupling.fsp) | **Inventing** in the `.fsp` a `#preflight → #ingress` coupling absent in the `.fsl` | `REALIZATION_GROUP_CREATES_COUPLING` |
+| 3 | [`unbound_group_member.fsp`](../plans/negative/unbound_group_member.fsp) | Declaring the causal-barrier group but **omitting the binding** of `#phase_b_egress` to skip Phase-B assimilation | `REALIZATION_GROUP_MEMBER_UNBOUND` |
+| 4 | [`vacuous_singleton_group.fsp`](../plans/negative/vacuous_singleton_group.fsp) | Reducing the joint barrier group to an **empty singleton** with only `#phase_a_delivery` | `REALIZATION_GROUP_VACUOUS_SINGLETON` |
+| 5 | [`revision_mismatch_bypass.fsp`](../plans/negative/revision_mismatch_bypass.fsp) | Redirecting `AuthorizeToolExecution` to a **fake semantic revision** (`@v999`) outside the sealed basis | `REALIZATION_REVISION_MISMATCH` |
+| 6 | [`unknown_target.fsp`](../plans/negative/unknown_target.fsp) | Introducing a **phantom** application nonexistent in the `.fsl` (e.g., `BypassGovernanceGate`) | `UNKNOWN_REALIZATION_TARGET` |
+
+**Auditor reading:** falsifiers 1–4 attack the *strength* axis of realization (weaken,
+complete, omit, empty out); 5–6 attack the *identity* axis (wrong revision, invented target).
+Together they prove that the `.fsp` is strictly *subordinate* to the `.fsl`: the only freedom of
+the realization plan is to choose **who** satisfies each requirement, never **whether** it is
+satisfied.
+
+## Verification status
+
+The 9 realization cases (`r01`–`r09`: 3 positive profiles `bound` + 6 falsifiers `rejected`)
+are executed by `formasl test --locked` together with the `394` semantic cases of the other
+suites; the sealing of the subject is the digest `sha256:ecc4b2a9…` recorded in
+[`../docs/PROVENANCE.md`](PROVENANCE.md).
+
+---
+
+## Português
+
 ## O que é um plano de realização
 
 Um `.fsp` **não implementa nada**: ele declara *qual sujeito externo realiza qual requisito

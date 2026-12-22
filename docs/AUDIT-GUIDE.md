@@ -1,5 +1,181 @@
 # Guia de Auditoria Externa — `forma.agent.harness` v0.3.0
 
+## English
+
+**External Audit Guide — `forma.agent.harness` v0.3.0**
+
+This guide allows anyone to **audit the semantic application of the Forma Agent** in three
+progressive phases: (1) with no tooling beyond `sha256sum`/`wc`/`grep`; (2) with the `formasl`
+compiler; (3) by directed reading of the invariants. All expected numbers below were
+**recomputed in this tree** at the moment of extraction.
+
+---
+
+## Phase 1 — Static audit (reproducible today, without toolchain)
+
+### 1.1 Authenticity of the extraction
+
+```bash
+sha256sum src/world.fsl plans/local.fsp forma.lock   # and the other 30 files
+```
+
+Compare with the complete table in [`PROVENANCE.md`](PROVENANCE.md). The table was generated
+from this tree and each file was verified **byte-identical** to the corresponding blob in the
+origin commit `3a5bded53c91b1eb8986cc19a7479001335c105e` (private repo
+`guilhermeleste/forma-agent`, branch `feat/forma-agent-harness-fsl`, tree
+`c632d77952ef9c7370da4046f852a4fa9f3b7d4f`).
+
+### 1.2 Package identity
+
+| Verification | Command | Expected result |
+|---|---|---|
+| Declared roots = 9 actual modules | `grep -A10 'roots = ' forma.toml` + `ls src/` | the 9 modules `forma_harness::{world, transduction, context, cognition, governance, skills, investigation, coordination, workflow}` |
+| Witnesses outside production | `grep 'test-dependencies' forma.toml` | `witnesses` declared **only** as `[test-dependencies]` and workspace member |
+| Sealed versions | `grep -E 'reference|version' forma.lock` | `forma.agent.harness 0.3.0` + `forma.agent.harness.witnesses 0.2.0` |
+| Lock semantic basis | `grep semantic-basis forma.lock` | `f5caea8468abd391f2a6736d8c639b30d1f908a2` |
+| Source ledger (input to the seal) | `sha256sum .forma/source-ledger.json` | `63a24642407a5de04e6d73bc728e006216cda4ca3b784d72d528e759b0ded55c` — without this file, `package seal` digests a different value (see Phase 2) |
+| Stdlib provider | `grep stdlib-provider forma.lock` | `sha256:7c086881d332d57a94136af6c326b1383189d6531c38d700740e78f2ca24e4cc` |
+
+### 1.3 Structural counts
+
+```bash
+wc -l src/*.fsl | tail -1                          # 20173
+wc -l fixtures/witnesses/src/witnesses.fsl         # 378
+wc -l plans/*.fsp | tail -1                        # 1099   (3 positive profiles)
+wc -l plans/negative/*.fsp | tail -1               # 94     (6 falsifiers)
+grep -h '^\[\[case\]\]' tests/*.toml | wc -l       # 403    (394 semantic + 9 realization)
+grep -h '^\[\[case.fact\]\]' tests/*.toml | wc -l  # 9052   (facts injected into the cases)
+```
+
+Per suite: `55` (harness_decisions) · `25` (bounded_coverage_naf_safety) · `46`
+(cognition_and_corpus) · `9` (realization) · `49` (world_model_and_belnap_v021) · `124`
+(investigation_re_rd_research_v030) · `95` (coordination_coop_swarm_tools_v030).
+
+### 1.4 Relation counts and regime markers
+
+```bash
+grep -c 'consequence_only' src/*.fsl    # 47·33·94·80·176·34·90·20·7 (markers; the sealed
+                                        # contractual total is 577 $consequence_only relations)
+grep -c 'issuer_required' src/*.fsl     # world 203 + governance 1 = 204 / 204
+grep -c 'specializes CapabilityTool' src/world.fsl   # 13  (the 13 effector families)
+grep -cE '^\s+theory ' src/world.fsl    # 10  (theories isolated by domain)
+```
+
+### 1.5 Forbidden-pattern searches (the most important ones)
+
+```bash
+grep -rn 'admit: true' src/ plans/
+```
+**Expected:** exactly `2` occurrences, **both inside document comments** stating
+`zero admit: true ocos` (coordination.fsl:5, investigation.fsl:4). No real rule grants empty
+permission — every `application` is conditioned on `Attested*Complete` receipts.
+
+```bash
+grep -rn '<open>' src/
+```
+**Expected:** `0` occurrences (bearer closure; no open symbol in the subject).
+
+```bash
+grep -rn 'diagnostic-codes' tests/realization.test.toml
+```
+**Expected:** the 6 typed codes `REALIZATION_WEAKENED_REQUIREMENT`,
+`REALIZATION_GROUP_CREATES_COUPLING`, `REALIZATION_GROUP_MEMBER_UNBOUND`,
+`REALIZATION_GROUP_VACUOUS_SINGLETON`, `REALIZATION_REVISION_MISMATCH`,
+`UNKNOWN_REALIZATION_TARGET` — one for each negative `.fsp`, proving rejection by **exact
+code**, not by "any error".
+
+### 1.6 `.fsp` ⇄ `.fsl` coherence (manually auditable)
+
+- Every `capability|app|stage` target in `plans/{models,local,distributed}.fsp` must exist in
+  `src/*.fsl`: for example `grep -n 'AuxiliaryMembraneSlot' src/world.fsl`,
+  `grep -n 'composition ExecuteCognitiveTurn' src/workflow.fsl`.
+- `local.fsp` and `distributed.fsp` bind **the same 62 targets** (`18 capabilities + 31 apps +
+  13 stages`) — the distributed profile neither removes nor relaxes any `require` of the local
+  profile (compare the `require`/`bind` blocks: 94 local pairs, 105 distributed pairs).
+- The groups `LocalSessionCausalBarrierGroup` / `DistributedSessionCausalBarrierGroup` have
+  exactly `2` members each (`couple { phase_a_delivery, phase_b_egress }`), mirroring
+  `CoupledTwoPhaseEgress` in `workflow.fsl`.
+
+---
+
+## Phase 2 — Mechanical verification (with the compiler `formasl >= a2361945c`)
+
+Run in the root of this repository. Expected results (the battery that sealed v0.3.0):
+
+```bash
+formasl check --package --locked     # 20 ACCEPTED (10 modules × 2 dual elaborators): PASS
+formasl test --locked                # 403/403 cases (394 semantic + 9 realization): PASS
+formasl package seal --locked        # sealing of src/*.fsl
+formasl package verify target/forma/releases/sha256:ecc4b2a9e61d3af850413d1b4fd6af2e2688fa5d5afaa9a27cedef56bcb750a1
+                                     # the published digest MUST match byte for byte
+formasl realize --locked --for plans/models.fsp      # status: bound (4 targets)
+formasl realize --locked --for plans/local.fsp       # status: bound (62 targets)
+formasl realize --locked --for plans/distributed.fsp # status: bound (62 targets)
+```
+
+**Maintainer re-execution (22-12-2026, in this published tree):** with a `formasl` binary built
+from the clean checkout of `FormaSL@a2361945c…` (the pinned commit), the whole battery above was
+executed on this repository and **reproduced in full**: `20/20 ACCEPTED`, `403/403 pass`,
+seal `sha256:ecc4b2a9…` identical to the one recorded in the campaign, `verified`, and `3/3`
+profiles `BOUND` (evidence, including the binary's SHA-256 and the toolchain caveat, in
+[`PROVENANCE.md`](PROVENANCE.md) §"Registered re-execution").
+
+**Two audit gotchas discovered in the re-execution:** (i) the seal **incorporates the source
+references of `.forma/source-ledger.json`** — without that file the sealing digests
+`sha256:ff85f485…` instead of `ecc4b2a9…`; that is why the ledger is part of this publication.
+(ii) FormaSL binaries **later** than the pin (e.g. `027098538`, 08/12/2026) reject the
+publication resolution of this subject (`PUBLICATION_RESOLUTION_FAILURE` in the case
+`cognition_and_corpus::c1d`): the floor `>= a2361945c` is a real constraint and the seal is only
+reproduced with toolchains of the compatible window.
+
+**Toolchain access:** the `FormaSL` repository is still private; until its publication, Phase 2
+requires a binary or access provided by the maintainer. Phase 1 was designed to be
+**self-sufficient today**: if all counts and searches above match, this repository contains
+exactly the package it claims to contain.
+
+---
+
+## Phase 3 — Invariant checklist (directed reading)
+
+| # | Alleged invariant | Where to read | Where it is proven (cases) |
+|---|---|---|---|
+| 1 | Atomic `(turn, agent, principal)` binding in all authority, no cross-escalation | `governance.fsl` (`EffectiveAgentToolScope`, `Autonomy*` rules) | `harness_decisions` D1–D5; `coordination` `ui01..ui04` |
+| 2 | **Law 1**: every mutating dispatch requires a counterfactual preflight | `governance.fsl`/`workflow.fsl` (`CounterfactualPreflight`) | `world_model_and_belnap_v021` `cf01..cf17` |
+| 3 | **Law 2**: 4-valued Belnap epistemic closure | `cognition.fsl` (`AuthorizeBelnapEpistemicClosure`) | `world_model_and_belnap_v021` `bn01..bn31` (scale `64×32` under `200k` gas) |
+| 4 | Negation (`naf`/`not`/`not exists`) only with a complete negative horizon | `context.fsl` (`AssertionNegativeHorizonComplete`) | `bounded_coverage_naf_safety` (25 cases) |
+| 5 | Reversible identity in 2 hops (`Turn→Mention→Referent`) | `transduction.fsl` (`TurnVerifiedAliasChain`) | `harness_decisions`, `cognition_and_corpus` |
+| 6 | Session causal barrier; Phase B blocked by open/`CancelledUncertain` subagent | `transduction.fsl`, `coordination.fsl`, `workflow.fsl` | `coordination` `del01..del48`; plans + falsifiers 3–4 |
+| 7 | Skill publication: double SoD + atomic `(turn, candidate)` window + `Before` proof | `skills.fsl` (`AuthorizeSkillPublication`) | `harness_decisions` `s9`/`s10` (linear scale 20 checks) |
+| 8 | Mandate ≠ responsibility; revocation preserves audit | `coordination.fsl` (`CO10`/`CO12`, `VerifyResponsibilityPersistsAfterRevocation`) | `coordination` `co01..co04` |
+| 9 | Full document symmetry (FDOC/FSheet/BookWork) with no leakage between agents under the same principal | `cognition.fsl`, `witnesses.fsl` | `cognition_and_corpus` (46 cases, simultaneous multi-doc) |
+| 10 | Investigative regimes: RE `RE01–RE12`, RD `RD01–RD12`, Variants `IM01–IM11`, Research `RS01–RS11` | `investigation.fsl` | `investigation_re_rd_research_v030` (124 cases) |
+| 11 | Turn workflow with 11 cumulatively chained stages | `workflow.fsl` (`ExecuteCognitiveTurn`: `preflight, ingress, seed_context, conflict_scan, skill_selection, operation_gate, belnap_gate, criterion_gate, phase_a_delivery, phase_b_egress, learning_triage`) | `harness_decisions` (D1 ladder) |
+| 12 | Subordinated realization: `.fsp` does not create/weaken/divert semantics | `plans/negative/*.fsp` | `realization` `r04..r09` (exact codes) |
+
+---
+
+## What this repository does **not** prove alone
+
+- **Code⇄semantics correspondence**: the Rust host that executes this subject lives in the
+  private repository (`crates/forma-agent-host`); this package is the *normative subject*, not
+  the implementation.
+- **Behavior of the Forma engines** (`forma-kv`, `forma-continuum`, `mrs-terminal`, …) to which
+  the `.fsp` plans bind targets: those bindings point to platform contracts cited in
+  `plans/local.fsp`/`distributed.fsp`, auditable only in the platform repository.
+- **Origin normative documents**: the contract `FA-HARNESS-0.2`, the architecture
+  `forma-agent-harness-v0.2.md` and the record `DEC-01..DEC-18` remain in the private repo; this
+  repository publishes the **resulting semantic structure**, not the decision process.
+- **Runtime/performance claims beyond the corpus**: everything not declaratively covered by the
+  403 cases is context, not verification.
+
+If an alleged agent guarantee does not appear (a) in a `src/*.fsl` module, (b) in a `tests/`
+case or (c) in a `plans/*.fsp` target, it **is not part of this auditable package** — report it
+as a gap.
+
+---
+
+## Português
+
 Este guia permite a qualquer pessoa **auditar a aplicação semântica do Forma Agent** em três
 fases progressivas: (1) sem nenhuma ferramenta além de `sha256sum`/`wc`/`grep`; (2) com o
 compilador `formasl`; (3) por leitura dirigida dos invariantes. Todos os números esperados
