@@ -87,9 +87,10 @@ formasl realize --locked --for plans/distributed.fsp
   contracts (`docs/contracts/forma-agent-harness-v0.2/**`) and the runtime of the Forma
   platform. Nothing here should be interpreted as executable implementation; it is the
   *semantic subject* that the implementation must realize.
-- **License**: this material is published **for auditing and read-verification**. Without a
-  `LICENSE` file, all rights are reserved to the maintainer, except the permission to clone and
-  read for audit purposes.
+- **License**: **CC BY-NC-ND 4.0** (full legal text in `LICENSE`) — published **exclusively for
+  evaluation and audit** (grant review included): you may read, copy, execute and analyze it for
+  that purpose; **no commercial use, no derivatives**; any other use requires a separate written
+  license from the copyright holder. Provided as-is, without warranty.
 
 ## Authorship and version
 
@@ -188,9 +189,10 @@ formasl realize --locked --for plans/distributed.fsp
   (`docs/contracts/forma-agent-harness-v0.2/**`) e o runtime
   da plataforma Forma. Nada aqui deve ser interpretado como implementação executável; é o
   *sujeito semântico* que a implementação deve realizar.
-- **Licença**: este material é publicado **para auditoria e verificação de leitura**. Sem arquivo
-  `LICENSE`, todos os direitos são reservados ao mantenedor, exceto a permissão de clonar e ler
-  para fins de auditoria.
+- **Licença**: **CC BY-NC-ND 4.0** (texto legal integral em `LICENSE`) — publicada **exclusivamente
+  para avaliação e auditoria** (inclusive avaliação de grant): você pode ler, copiar, executar e
+  analisar o material para esse fim; **proibido uso comercial e derivados**; qualquer outro uso
+  exige licença escrita separada do detentor dos direitos. Fornecido como está, sem garantia.
 
 ## Autoria e versão
 
